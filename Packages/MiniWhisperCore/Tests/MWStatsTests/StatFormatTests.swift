@@ -45,6 +45,29 @@ import MWStats
         #expect(StatFormat.duration(seconds, locale: english) == expected)
     }
 
+    // `.down` keeps a progress figure below the step it is heading for.
+    @Test(arguments: [
+        (249_960, "249.9k"), (142_600, "142.6k"), (9_999.7, "9,999"), (999_999, "999.9k"),
+        (1_419_999, "1.41M"), (21, "21"),
+    ] as [(Double, String)])
+    func pageNumbersRoundDownWhenAsked(_ value: Double, _ expected: String) {
+        #expect(StatFormat.pageNumber(value, locale: english, rounding: .down) == expected)
+    }
+
+    @Test(arguments: [
+        (89_892, "24.9 h"), (2_400, "40 m"), (3_599, "59 m"), (35_999, "9 h 59 m"),
+        (359_999, "99.9 h"), (47_520, "13.2 h"),
+    ] as [(TimeInterval, String)])
+    func durationsRoundDownWhenAsked(_ seconds: TimeInterval, _ expected: String) {
+        #expect(StatFormat.duration(seconds, locale: english, rounding: .down) == expected)
+    }
+
+    // Hours travel as `seconds / 3_600`; multiplied back they can land a hair short of the minute.
+    @Test func roundingDownIgnoresFloatingPointNoise() {
+        #expect(StatFormat.duration(3_900.0 / 3_600 * 3_600, locale: english, rounding: .down) == "1 h 5 m")
+        #expect(StatFormat.duration(59_040.0 / 3_600 * 3_600, locale: english, rounding: .down) == "16.4 h")
+    }
+
     @Test func theLocaleGroupsThousandsAndMarksDecimals() {
         #expect(StatFormat.pageNumber(9_999, locale: german) == "9.999")
         #expect(StatFormat.pageNumber(86_400, locale: german) == "86,4k")
