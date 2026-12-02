@@ -232,6 +232,10 @@ Once Stage 5 lands:
 
 None — plan matches design v12 exactly.
 
+## Deviations from plan
+
+1. **Stage 3, `anExhaustedLadderIsLeftOut`.** As listed ("has no `.dictations`", "has no `.streak`") it passed on the `[]` stub, so step 2's "the new cases fail" did not hold for it. It now pins the remaining ladders in order: `[.streak, .meetings, .hours, .words]` for dictations at 10,000 and `[.dictations, .meetings, .hours, .words]` for a 100-day streak. It still proves the exhausted ladder absent, and fails on the stub.
+
 ## Execution schedule
 
 Batches run in order; a batch starts only when the previous one has fully landed. `/feature-implement` follows this table and demotes any batch it cannot verify to serial.
