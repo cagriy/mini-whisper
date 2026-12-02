@@ -235,6 +235,7 @@ None — plan matches design v12 exactly.
 ## Deviations from plan
 
 1. **Stage 3, `anExhaustedLadderIsLeftOut`.** As listed ("has no `.dictations`", "has no `.streak`") it passed on the `[]` stub, so step 2's "the new cases fail" did not hold for it. It now pins the remaining ladders in order: `[.streak, .meetings, .hours, .words]` for dictations at 10,000 and `[.dictations, .meetings, .hours, .words]` for a 100-day streak. It still proves the exhausted ladder absent, and fails on the stub.
+2. **Stage 4, `aReachedMilestoneIsTitledAsBefore`.** It passed on the `""` stubs, so step 2's "every case fails" did not hold for it: it guards the output of `title(_ milestone:)`, which the stubs leave untouched until the implementation routes it through `title(_:_:locale:)`. Kept as a guard; the other three tests failed on the stubs.
 
 ## Execution schedule
 
