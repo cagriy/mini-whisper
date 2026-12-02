@@ -164,8 +164,8 @@ struct DictationPanel: View {
 
 // MARK: - 8 Records
 
-/// The longest, busiest and most of everything, then how far the next milestones are. A record of a
-/// kept meeting opens it; one of a deleted meeting says so and is not a control.
+/// The longest, busiest and most of everything. A record of a kept meeting opens it; one of a deleted
+/// meeting says so and is not a control.
 struct RecordsPanel: View {
     let records: TimelineReport.Records
     let open: (TimelineReport.MeetingRecord) -> Void
@@ -231,37 +231,7 @@ struct RecordsPanel: View {
                 }
             }
             .padding(.horizontal, -DS.Space.s6)
-            if !records.next.isEmpty {
-                HStack(alignment: .top, spacing: DS.Space.s8) {
-                    ForEach(records.next.indices, id: \.self) { index in
-                        meter(records.next[index], index: index)
-                    }
-                }
-            }
         }
-    }
-
-    private func meter(_ next: NextMilestone, index: Int) -> some View {
-        let (one, many) = switch next.ladder {
-        case .meetings: ("meeting", "meetings")
-        case .hours: ("hour", "hours")
-        default: ("dictation", "dictations")
-        }
-        let goal = TimelineText.count(next.step, one, many)
-        let progress = "\(StatFormat.pageNumber(Int(next.total.rounded(.down)))) of \(StatFormat.pageNumber(next.step))"
-        return VStack(alignment: .leading, spacing: DS.Space.s3) {
-            Text(goal)
-                .textStyle(DS.TextStyle.body.weight(.medium))
-                .foregroundStyle(DS.Colors.text)
-            MeterBar(fraction: next.fraction, index: index)
-            Text(progress)
-                .textStyle(.meta)
-                .monospacedDigit()
-                .foregroundStyle(DS.Colors.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Next milestone \(goal): \(progress)")
     }
 }
 
@@ -328,10 +298,13 @@ private struct RecordRow: View {
 
 // MARK: - 10 Milestones
 
-/// The eight latest milestones on a rail, oldest first.
+/// The eight latest milestones on a rail, oldest first, then the next step of each ladder, closest first.
 struct MilestonesPanel: View {
-    let milestones: [Milestone]
+    let summary: TimelineReport.MilestoneSummary
     let play: TimelinePlay
+
+    /// One a ladder, so a meter's width does not depend on how many ladders have a step left.
+    private static let columns = Milestone.Ladder.allCases.count
 
     static func title(_ milestone: Milestone) -> String {
         title(milestone.ladder, milestone.value)
@@ -376,12 +349,49 @@ struct MilestonesPanel: View {
     }
 
     var body: some View {
-        let items = milestones.map { MilestoneStrand.Item(date: TimelineText.day($0.day), title: Self.title($0)) }
+        let items = summary.reached.map { MilestoneStrand.Item(date: TimelineText.day($0.day), title: Self.title($0)) }
         TimelinePanel("Milestones", play: play) {
-            MilestoneStrand(
-                items: items,
-                label: items.last.map { "Milestones reached, the latest \($0.title) on \($0.date)" } ?? "Milestones reached"
-            )
+            VStack(alignment: .leading, spacing: 0) {
+                MilestoneStrand(
+                    items: items,
+                    label: items.last.map { "Milestones reached, the latest \($0.title) on \($0.date)" }
+                        ?? "Milestones reached"
+                )
+                if !summary.next.isEmpty {
+                    Text("Next")
+                        .textStyle(.meta)
+                        .foregroundStyle(DS.Colors.textTertiary)
+                        .padding(.top, DS.Space.s9)
+                        .timelineFade(items.count)
+                    // Bottom-aligned, so the bars stay level under titles of one or two lines.
+                    HStack(alignment: .bottom, spacing: DS.Space.s8) {
+                        ForEach(summary.next.indices, id: \.self) { column(summary.next[$0], index: $0) }
+                        ForEach(summary.next.count..<Self.columns, id: \.self) { _ in
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                        }
+                    }
+                    .padding(.top, DS.Space.s5)
+                    .timelineFade(items.count)
+                }
+            }
         }
+    }
+
+    private func column(_ next: NextMilestone, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: DS.Space.s3) {
+            Text(Self.title(next.ladder, next.step))
+                .textStyle(DS.TextStyle.body.weight(.medium))
+                .foregroundStyle(DS.Colors.text)
+                .lineLimit(2)
+            MeterBar(fraction: next.fraction, index: index)
+            Text(Self.progress(next))
+                .textStyle(.meta)
+                .monospacedDigit()
+                .foregroundStyle(DS.Colors.textSecondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spoken(next))
     }
 }

@@ -50,8 +50,8 @@ public struct TimelineReport: Sendable, Equatable {
     public let dictation: Dictation?
     /// From three counted meetings.
     public let records: Records?
-    /// The eight latest reached, oldest first; from one.
-    public let milestones: [Milestone]?
+    /// Reached and upcoming; from one reached.
+    public let milestones: MilestoneSummary?
 
     /// A zero figure is nil, so it is left out.
     public struct Totals: Sendable, Equatable {
@@ -193,6 +193,13 @@ public struct TimelineReport: Sendable, Equatable {
         public let count: Int
     }
 
+    public struct MilestoneSummary: Sendable, Equatable {
+        /// The eight latest reached, oldest first.
+        public let reached: [Milestone]
+        /// `Milestones.upcoming(today:)`.
+        public let next: [NextMilestone]
+    }
+
     /// Over counted meetings; of equal records, the later wins.
     public struct Records: Sendable, Equatable {
         /// Its amount is seconds.
@@ -202,8 +209,6 @@ public struct TimelineReport: Sendable, Equatable {
         public let longestStreak: Streak?
         /// Its amount is speakers; nil while no meeting has one.
         public let mostSpeakers: MeetingRecord?
-        /// Meetings, hours and dictations, a ladder with no step left out.
-        public let next: [NextMilestone]
     }
 
     public struct MeetingRecord: Sendable, Equatable {
@@ -269,8 +274,7 @@ public enum TimelineStats {
                 .max { ($0.value, $0.key) < ($1.value, $1.key) }
                 .map { TimelineReport.WordsDay(day: $0.key, words: $0.value) },
             longestStreak: streaks.longest,
-            mostSpeakers: meetings.mostSpeakers.record(kept: inputs.kept),
-            next: [.meetings, .hours, .dictations].compactMap(milestones.next)
+            mostSpeakers: meetings.mostSpeakers.record(kept: inputs.kept)
         ) : nil
 
         return TimelineReport(
@@ -280,7 +284,9 @@ public enum TimelineStats {
             spend: days.costDays > 0 ? spending(meetings: meetings, days: days, today: today) : nil,
             dictation: days.delivered >= 20 ? dictation(days, snapshot.dictations, typingWPM: inputs.typingWPM) : nil,
             records: records,
-            milestones: milestones.latest.isEmpty ? nil : milestones.latest
+            milestones: milestones.latest.isEmpty ? nil : TimelineReport.MilestoneSummary(
+                reached: milestones.latest, next: milestones.upcoming(today: today)
+            )
         )
     }
 

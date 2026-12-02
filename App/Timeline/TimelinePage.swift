@@ -102,8 +102,8 @@ struct TimelinePage: View {
                     .tracked(panel, in: Self.space)
             }
         case .milestones:
-            if let milestones = report.milestones {
-                MilestonesPanel(milestones: milestones, play: play).tracked(panel, in: Self.space)
+            if let summary = report.milestones {
+                MilestonesPanel(summary: summary, play: play).tracked(panel, in: Self.space)
             }
         }
     }

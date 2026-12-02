@@ -718,27 +718,13 @@ import MWStats
         #expect(try report(meetings: filler(3)).records?.mostSpeakers == nil)
     }
 
-    @Test func theNextMilestonesOfMeetingsHoursAndDictations() throws {
-        let meetings = (1...3).map { meeting(String(format: "2026-01-%02dT09:00:00+00:00", $0), seconds: 5_400) }
-
-        let records = try #require(try report(meetings: meetings).records)
-        let exhausted = try #require(try report(meetings: meetings, days: [DayRow(day: "2026-02-01", delivered: 10_000)]).records)
-
-        #expect(records.next == [
-            NextMilestone(ladder: .meetings, step: 10, total: 3),
-            NextMilestone(ladder: .hours, step: 10, total: 4.5),
-            NextMilestone(ladder: .dictations, step: 1, total: 0),
-        ])
-        #expect(exhausted.next.map(\.ladder) == [.meetings, .hours])
-    }
-
     // MARK: - Milestones
 
     @Test func milestonesAppearAtOneReached() throws {
         let short = meeting("2026-03-02T09:00:00+00:00", seconds: 59)
 
         #expect(try report(meetings: [short], days: [DayRow(day: "2026-03-02", words: 9_999)]).milestones == nil)
-        #expect(try report(meetings: [short, meeting("2026-03-03T09:00:00+00:00")]).milestones == [
+        #expect(try report(meetings: [short, meeting("2026-03-03T09:00:00+00:00")]).milestones?.reached == [
             Milestone(ladder: .meetings, value: 1, day: "2026-03-03"),
         ])
     }
@@ -748,7 +734,7 @@ import MWStats
 
         let result = try report(meetings: meetings, days: [DayRow(day: "2026-02-01", delivered: 100)])
 
-        #expect(result.milestones == [
+        #expect(result.milestones?.reached == [
             Milestone(ladder: .hours, value: 1, day: "2026-01-01"),
             Milestone(ladder: .streak, value: 7, day: "2026-01-07"),
             Milestone(ladder: .meetings, value: 10, day: "2026-01-10"),
@@ -758,5 +744,38 @@ import MWStats
             Milestone(ladder: .dictations, value: 1, day: "2026-02-01"),
             Milestone(ladder: .dictations, value: 100, day: "2026-02-01"),
         ])
+    }
+
+    @Test func theSummaryListsEveryLaddersNextStep() throws {
+        let meetings = (1...3).map { meeting(String(format: "2026-01-%02dT09:00:00+00:00", $0), seconds: 5_400) }
+
+        let summary = try #require(try report(meetings: meetings).milestones)
+        let exhausted = try #require(
+            try report(meetings: meetings, days: [DayRow(day: "2026-02-01", delivered: 10_000)]).milestones
+        )
+
+        #expect(summary.next == [
+            NextMilestone(ladder: .hours, step: 10, total: 4.5),
+            NextMilestone(ladder: .meetings, step: 10, total: 3),
+            NextMilestone(ladder: .words, step: 10_000, total: 0),
+            NextMilestone(ladder: .dictations, step: 1, total: 0),
+            NextMilestone(ladder: .streak, step: 7, total: 0, best: 3),
+        ])
+        #expect(exhausted.next.map(\.ladder) == [.hours, .meetings, .words, .streak])
+    }
+
+    // 03:00 UTC on 25 November is still the 24th in Los Angeles, so there the run ended yesterday.
+    @Test(arguments: [
+        ("UTC", "2026-11-25", NextMilestone(ladder: .streak, step: 7, total: 0, best: 2)),
+        ("America/Los_Angeles", "2026-11-24", NextMilestone(ladder: .streak, step: 7, total: 2)),
+    ])
+    func theSummaryUsesTheReportsLocalDay(_ zone: String, _ today: String, _ streak: NextMilestone) throws {
+        let meetings = [meeting("2026-11-22T09:00:00+00:00"), meeting("2026-11-23T09:00:00+00:00")]
+        let snapshot = StatsSnapshot(dictations: [], days: [], meetings: meetings)
+
+        let summary = try #require(try report(meetings: meetings, now: "2026-11-25T03:00:00Z", zone: zone).milestones)
+
+        #expect(summary.next.first { $0.ladder == .streak } == streak)
+        #expect(summary.next == Milestones(snapshot, streaks: Streaks(snapshot)).upcoming(today: today))
     }
 }
