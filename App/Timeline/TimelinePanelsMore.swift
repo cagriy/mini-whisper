@@ -334,13 +334,44 @@ struct MilestonesPanel: View {
     let play: TimelinePlay
 
     static func title(_ milestone: Milestone) -> String {
-        let step = milestone.value.formatted(.number)
-        switch milestone.ladder {
-        case .meetings: return milestone.value == 1 ? "First meeting" : "\(step) meetings"
-        case .hours: return milestone.value == 1 ? "First hour recorded" : "\(step) hours recorded"
-        case .words: return milestone.value == 1_000_000 ? "1 million words" : "\(step) words"
-        case .dictations: return milestone.value == 1 ? "First dictation" : "\(step) dictations"
+        title(milestone.ladder, milestone.value)
+    }
+
+    /// "First meeting", "25 meetings", "1 million words", "7-day streak": a step of a ladder, reached or not.
+    static func title(_ ladder: Milestone.Ladder, _ value: Int, locale: Locale = .current) -> String {
+        let step = value.formatted(.number.locale(locale))
+        switch ladder {
+        case .meetings: return value == 1 ? "First meeting" : "\(step) meetings"
+        case .hours: return value == 1 ? "First hour recorded" : "\(step) hours recorded"
+        case .words: return value == 1_000_000 ? "1 million words" : "\(step) words"
+        case .dictations: return value == 1 ? "First dictation" : "\(step) dictations"
         case .streak: return "\(step)-day streak"
+        }
+    }
+
+    /// "21 of 25", "142.6k of 250k", "40 m of 1 h", "2 of 7 · best 5". The total rounds down, so it
+    /// never reads as the step before reaching it.
+    static func progress(_ next: NextMilestone, locale: Locale = .current) -> String {
+        let text = figures(next, locale: locale)
+        return next.best.map { "\(text) · best \(Int($0))" } ?? text
+    }
+
+    /// "Next milestone 7-day streak: 2 of 7, best 5 days".
+    static func spoken(_ next: NextMilestone, locale: Locale = .current) -> String {
+        let text = "Next milestone \(title(next.ladder, next.step, locale: locale)): \(figures(next, locale: locale))"
+        return next.best.map { "\(text), best \(TimelineText.count(Int($0), "day", "days"))" } ?? text
+    }
+
+    private static func figures(_ next: NextMilestone, locale: Locale) -> String {
+        switch next.ladder {
+        case .meetings, .words, .dictations:
+            "\(StatFormat.pageNumber(next.total, locale: locale, rounding: .down)) of "
+                + StatFormat.pageNumber(next.step, locale: locale)
+        case .hours:
+            "\(StatFormat.duration(next.total * 3_600, locale: locale, rounding: .down)) of "
+                + StatFormat.duration(Double(next.step) * 3_600, locale: locale)
+        case .streak:
+            "\(Int(next.total)) of \(next.step)"
         }
     }
 
