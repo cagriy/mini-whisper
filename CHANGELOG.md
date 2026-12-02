@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Timeline › Milestones shows the next milestone of each kind, closest first; the next-milestone meters moved there from Records.
+
 ## [0.9.0b6] - 2026-11-25
 
 ### Changed

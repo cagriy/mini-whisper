@@ -966,7 +966,7 @@
         </span>
         <span class="step-label">Plan</span>
       </li>
-      <li class="step" data-stage="implement" data-state="pending">
+      <li class="step" data-stage="implement" data-state="complete">
         <span class="step-indicator" aria-hidden="true">
           <span class="step-check">&#10003;</span>
           <span class="step-number">4</span>
@@ -1266,16 +1266,69 @@
 
     <section class="panel" role="tabpanel"
              id="panel-implementation" aria-labelledby="tab-implementation" hidden>
-      <p class="section-timestamp">Awaiting /feature-implement</p>
+      <p class="section-timestamp">Updated 2026-12-02 16:39 UTC</p>
       <!-- usage:IMPLEMENTATION_USAGE_CHIP --><!-- /usage:IMPLEMENTATION_USAGE_CHIP -->
       <article class="panel-section">
         <h2 class="section-label">Highlights</h2>
-        <div class="bullets"><p class="empty">Not yet filled — pending /feature-implement.</p></div>
+        <div class="bullets"><ul>
+<li>Stages completed: 5/5</li>
+<li>Tests: core 1,734 (baseline 1,720), app 619 (baseline 615), all passing</li>
+<li>Design coverage: 10/10 requirements; R6, R7, R9 (one element) and R10 are view-level and on the human checklist</li>
+<li>Pre-existing failures excluded: None</li>
+<li>Dead-code orphans removed: None found (periphery 3.8.0, 96 findings before and after)</li>
+<li>Deviations from plan: 3, all test-shape refinements</li>
+<li>Pending human verification: 6 live-app checks</li>
+<li>Final stage commit: db05125</li>
+</ul></div>
         <!-- usage:IMPLEMENTATION_USAGE --><!-- /usage:IMPLEMENTATION_USAGE -->
       </article>
       <article class="panel-section">
         <h2 class="section-label">Detail</h2>
-        <div class="prose"><p class="empty">Not yet filled — pending /feature-implement.</p></div>
+        <div class="prose">
+<h3>Stages completed</h3>
+<ul>
+<li>Stage 1 — The current streak — db6fbcb</li>
+<li>Stage 2 — Figures that never round up — 6db2996</li>
+<li>Stage 3 — Every ladder's next step — 5d7b226</li>
+<li>Stage 4 — Milestone wording in the app — 2ce3407</li>
+<li>Stage 5 — The report carries upcoming milestones; the meters move to Milestones — db05125</li>
+</ul>
+<p>Built in two serial subagent units, [1–3] and [4–5], each verified by the main agent (commit scope, independent core and app test runs).</p>
+<h3>Tests &amp; lint</h3>
+<ul>
+<li>Core <code>swift test</code>: 20 runs, 1,734 tests in 156 suites, all passed (1,720 + 15 new − 1 removed with <code>Records.next</code>).</li>
+<li>App <code>xcodebuild test</code>: 619 tests in 58 suites passed (615 + 4 in <code>MilestonesPanelTests</code>).</li>
+<li>Baseline failures excluded from regression gating: none.</li>
+<li>No linter or formatter configured; the Swift 6 compiler is the type check.</li>
+</ul>
+<h3>Design coverage</h3>
+<table>
+<tr><th>Requirement</th><th>Verified by</th></tr>
+<tr><td>R1 Upcoming set</td><td>MilestonesTests upcomingStartsEveryEmptyLadderAtItsFirstStep, anExhaustedLadderIsLeftOut; TimelineStatsTests theSummaryListsEveryLaddersNextStep</td></tr>
+<tr><td>R2 First steps</td><td>upcomingStartsEveryEmptyLadderAtItsFirstStep; MilestonesPanelTests progressReadsPerLadder, titlesUseTheReachedWording</td></tr>
+<tr><td>R3 Order</td><td>equalSharesFallBackToLadderOrder, upcomingStartsEveryEmptyLadderAtItsFirstStep</td></tr>
+<tr><td>R4 Streak</td><td>StreaksTests (5 current-streak cases); theStreakStepComesFromTheLongestAndProgressFromTheCurrentRun, onTheBestRunNoBestIsNamed; theSummaryUsesTheReportsLocalDay</td></tr>
+<tr><td>R5 Progress text</td><td>StatFormatTests pageNumbersRoundDownWhenAsked, durationsRoundDownWhenAsked, roundingDownIgnoresFloatingPointNoise; progressReadsPerLadder</td></tr>
+<tr><td>R6 Placement</td><td>Offscreen render at 736 and 900 pt; live check pending</td></tr>
+<tr><td>R7 Records</td><td><code>Records.next</code> and <code>RecordsPanel.meter</code> removed (compiler); live check pending</td></tr>
+<tr><td>R8 Threshold</td><td>TimelineStatsTests milestonesAppearAtOneReached</td></tr>
+<tr><td>R9 Accessibility</td><td>eachMeterIsOneSpokenLine (label text); one-element reading pending (VoiceOver)</td></tr>
+<tr><td>R10 Motion</td><td>Reuses <code>MeterBar</code> unchanged; live check pending</td></tr>
+</table>
+<h3>Deviations from plan</h3>
+<ul>
+<li>Stage 3: <code>anExhaustedLadderIsLeftOut</code> pins the remaining ladders in order; as written it passed on the stub.</li>
+<li>Stage 4: <code>aReachedMilestoneIsTitledAsBefore</code> guards unchanged output, so it passed on the stubs.</li>
+<li>Stage 5: the exhausted-dictations case pins the remaining ladders; the local-day test is one test with two zones; the live check was replaced by an offscreen render.</li>
+</ul>
+<h3>Notes</h3>
+<ul>
+<li>Pending human verification (live app): VoiceOver reads each meter as one line; Reduce Motion shows meters filled at once; "Next" and meters fade in after the rail and bars draw in; Records shows no meters and the same records; no milestone reached hides the panel; fit at 900×600.</li>
+<li>Plan risk 3 understated column width: <code>PageColumn</code> padding leaves about 120 pt per column at 736 and 103 pt at the 900 minimum; the layout still fits.</li>
+<li>CHANGELOG <code>[Unreleased]</code> gained the design §9 <code>### Changed</code> entry.</li>
+<li>Branch <code>main</code> is ahead of <code>origin/main</code>; nothing pushed.</li>
+</ul>
+</div>
       </article>
     </section>
 
