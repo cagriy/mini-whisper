@@ -46,11 +46,14 @@ public struct NextMilestone: Sendable, Equatable {
     public var step: Int
     /// In the ladder's unit: hours for `.hours`, days for `.streak`.
     public var total: Double
+    /// Streak only: the longest streak in days, when longer than `total`. Nil otherwise.
+    public var best: Double?
 
-    public init(ladder: Milestone.Ladder, step: Int, total: Double) {
+    public init(ladder: Milestone.Ladder, step: Int, total: Double, best: Double? = nil) {
         self.ladder = ladder
         self.step = step
         self.total = total
+        self.best = best
     }
 
     public var fraction: Double { total / Double(step) }
@@ -63,6 +66,7 @@ public struct Milestones: Sendable, Equatable {
     public let reached: [Milestone]
     /// Running totals now, in `Ladder.scale` units.
     private let totals: [Milestone.Ladder: Double]
+    private let streaks: Streaks
 
     /// `streaks` must be of the same snapshot.
     public init(_ snapshot: StatsSnapshot, streaks: Streaks) {
@@ -104,6 +108,7 @@ public struct Milestones: Sendable, Equatable {
             ($0.day, $0.ladder.rawValue, $0.value) < ($1.day, $1.ladder.rawValue, $1.value)
         }
         self.totals = totals
+        self.streaks = streaks
     }
 
     /// The eight latest reached, oldest first.
@@ -114,5 +119,20 @@ public struct Milestones: Sendable, Equatable {
         let total = totals[ladder, default: 0]
         guard let step = ladder.steps.first(where: { Double($0) * ladder.scale > total }) else { return nil }
         return NextMilestone(ladder: ladder, step: step, total: total / ladder.scale)
+    }
+
+    /// The next step of every ladder with one left, the streak's total being the current run,
+    /// highest `fraction` first; equal fractions in ladder order.
+    public func upcoming(today: String) -> [NextMilestone] {
+        Milestone.Ladder.allCases.compactMap { ladder in
+            guard var next = next(ladder) else { return nil }
+            if ladder == .streak {
+                let longest = next.total
+                next.total = Double(streaks.current(today: today)?.days ?? 0)
+                if longest > next.total { next.best = longest }
+            }
+            return next
+        }
+        .sorted { ($0.fraction, $1.ladder.rawValue) > ($1.fraction, $0.ladder.rawValue) }
     }
 }

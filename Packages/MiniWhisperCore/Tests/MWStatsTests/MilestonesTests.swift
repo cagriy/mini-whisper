@@ -197,6 +197,49 @@ import MWStats
         #expect(milestones(ladder, total: last).next(ladder) == nil)
     }
 
+    @Test func upcomingStartsEveryEmptyLadderAtItsFirstStep() {
+        let result = milestones(days: [DayRow(day: day(0), delivered: 1)])
+
+        #expect(result.upcoming(today: day(0)) == [
+            NextMilestone(ladder: .streak, step: 7, total: 1),
+            NextMilestone(ladder: .dictations, step: 100, total: 1),
+            NextMilestone(ladder: .meetings, step: 1, total: 0),
+            NextMilestone(ladder: .hours, step: 1, total: 0),
+            NextMilestone(ladder: .words, step: 10_000, total: 0),
+        ])
+    }
+
+    @Test func equalSharesFallBackToLadderOrder() {
+        let result = milestones(meetings: (0..<5).map { _ in meeting(day(0), duration: 3_600) })
+
+        #expect(result.upcoming(today: day(0)).map(\.ladder) == [.meetings, .hours, .streak, .words, .dictations])
+    }
+
+    @Test func anExhaustedLadderIsLeftOut() {
+        #expect(milestones(.dictations, total: 10_000).upcoming(today: day(0)).map(\.ladder) == [.streak, .meetings, .hours, .words])
+        #expect(milestones(.streak, total: 100).upcoming(today: day(0)).map(\.ladder) == [.dictations, .meetings, .hours, .words])
+    }
+
+    private func upcomingStreak(_ result: Milestones, today: String) -> NextMilestone? {
+        result.upcoming(today: today).first { $0.ladder == .streak }
+    }
+
+    @Test func theStreakStepComesFromTheLongestAndProgressFromTheCurrentRun() {
+        let result = milestones(days: (Array(0...7) + Array(10...12)).map { DayRow(day: day($0), delivered: 1) })
+
+        #expect(upcomingStreak(result, today: day(12)) == NextMilestone(ladder: .streak, step: 30, total: 3, best: 8))
+        #expect(upcomingStreak(result, today: day(13)) == NextMilestone(ladder: .streak, step: 30, total: 3, best: 8))
+        #expect(upcomingStreak(result, today: day(14)) == NextMilestone(ladder: .streak, step: 30, total: 0, best: 8))
+    }
+
+    @Test func onTheBestRunNoBestIsNamed() throws {
+        let result = milestones(days: (0...4).map { DayRow(day: day($0), delivered: 1) })
+
+        let streak = try #require(upcomingStreak(result, today: day(4)))
+        #expect(streak == NextMilestone(ladder: .streak, step: 7, total: 5))
+        #expect(streak.best == nil)
+    }
+
     @Test func theLatestEightRunOldestFirst() {
         let result = milestones(
             meetings: [meeting("2026-01-05", duration: 3_600)]
