@@ -54,6 +54,12 @@ public struct Streaks: Sendable, Equatable {
     /// The longest streak; of equal ones, the later, as for every record.
     public var longest: Streak? { Self.longest(runs) }
 
+    /// The run whose last day is `today` or the day before; nil when the last active day is older.
+    public func current(today: String) -> Streak? {
+        guard let run = runs.last, run.last == today || Self.day(1, after: run.last) == today else { return nil }
+        return run
+    }
+
     /// The longest streak counting only `year`'s days.
     public func longest(in year: Int) -> Streak? {
         Self.longest(yearRuns.filter { Self.year($0.first) == year })

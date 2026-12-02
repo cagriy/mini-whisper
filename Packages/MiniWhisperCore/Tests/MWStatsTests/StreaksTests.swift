@@ -121,4 +121,33 @@ import MWStats
         #expect(one.longest == Streak(days: 1, first: "2026-03-02", last: "2026-03-02"))
         #expect(one.longest(in: 2026) == one.longest)
     }
+
+    private var twoRuns: Streaks {
+        streaks(days: [
+            "2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05",
+            "2026-03-08", "2026-03-09", "2026-03-10",
+        ].map { dictated($0) })
+    }
+
+    @Test func theCurrentStreakEndsToday() {
+        #expect(twoRuns.current(today: "2026-03-10") == Streak(days: 3, first: "2026-03-08", last: "2026-03-10"))
+    }
+
+    @Test func theCurrentStreakMayEndYesterday() {
+        #expect(twoRuns.current(today: "2026-03-11") == Streak(days: 3, first: "2026-03-08", last: "2026-03-10"))
+    }
+
+    @Test func aStreakEndingTwoDaysAgoIsNotCurrent() {
+        #expect(twoRuns.current(today: "2026-03-12") == nil)
+    }
+
+    @Test func noActiveDaysHaveNoCurrentStreak() {
+        #expect(streaks().current(today: "2026-03-10") == nil)
+    }
+
+    @Test func theCurrentStreakCrossesAMonthAndAYearEnd() {
+        let result = streaks(days: ["2026-12-30", "2026-12-31", "2027-01-01"].map { dictated($0) })
+
+        #expect(result.current(today: "2027-01-02") == Streak(days: 3, first: "2026-12-30", last: "2027-01-01"))
+    }
 }
