@@ -236,6 +236,7 @@ None — plan matches design v12 exactly.
 
 1. **Stage 3, `anExhaustedLadderIsLeftOut`.** As listed ("has no `.dictations`", "has no `.streak`") it passed on the `[]` stub, so step 2's "the new cases fail" did not hold for it. It now pins the remaining ladders in order: `[.streak, .meetings, .hours, .words]` for dictations at 10,000 and `[.dictations, .meetings, .hours, .words]` for a 100-day streak. It still proves the exhausted ladder absent, and fails on the stub.
 2. **Stage 4, `aReachedMilestoneIsTitledAsBefore`.** It passed on the `""` stubs, so step 2's "every case fails" did not hold for it: it guards the output of `title(_ milestone:)`, which the stubs leave untouched until the implementation routes it through `title(_:_:locale:)`. Kept as a guard; the other three tests failed on the stubs.
+3. **Stage 5, `TimelineStatsTests`.** `theSummaryListsEveryLaddersNextStep` pins the ladders left with dictations at 10,000, `[.hours, .meetings, .words, .streak]`, rather than only "`.dictations` is absent", as deviation 1 does. `theSummaryUsesTheReportsLocalDay` takes its two zones as test arguments: one test, two cases. Step 9's live check was replaced by an offscreen render of the panel (eight reached, five upcoming); the live checks are left to a person.
 
 ## Execution schedule
 
