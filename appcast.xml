@@ -5,6 +5,17 @@
     <link>https://raw.githubusercontent.com/cagriy/mini-whisper/main/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Mini Whisper 0.9.0b7</title>
+      <sparkle:version>0.9.0b7</sparkle:version>
+      <sparkle:shortVersionString>0.9.0b7</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;h3&gt;Changed&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;Timeline › Milestones shows the next milestone of each kind, closest first; the next-milestone meters moved there from Records.&lt;/li&gt;&lt;/ul&gt;</description>
+      <pubDate>Wed, 02 Dec 2026 16:54:33 +0000</pubDate>
+      <enclosure url="https://github.com/cagriy/mini-whisper/releases/download/v0.9.0b7/MiniWhisper-0.9.0b7-arm64.dmg" sparkle:edSignature="7iRJ4+70xKQmRT6/BrMlp1624N+95jN/2LiMNd7dNlqKtWlBT4lY5Broc5r+42wuR02zIl6H7q7kcrcNgIU8BA==" length="13328484" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Mini Whisper 0.9.0b6</title>
       <sparkle:version>0.9.0b6</sparkle:version>
       <sparkle:shortVersionString>0.9.0b6</sparkle:shortVersionString>
