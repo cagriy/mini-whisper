@@ -1230,7 +1230,7 @@ public final class MeetingController {
         )
         do {
             switch try await summariser.run(LoadedMeeting(meeting: meeting, segments: segments, notes: notes)) {
-            case .ready(let summary, let subject): return .ready(summary, subject: subject, wait: deps.clock.now - sent)
+            case .ready(let summary, let subject, _): return .ready(summary, subject: subject, wait: deps.clock.now - sent)
             case .declined(let category): return .failed("Summary declined (\(category))")
             case .empty: return .empty
             }
