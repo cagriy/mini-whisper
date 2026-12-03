@@ -83,6 +83,53 @@ import MWMeetings
         #expect(search.search("northwind", in: [loaded]) == [SearchHit(meetingID: loaded.meeting.id, snippets: [])])
     }
 
+    private func filed(
+        title: String = "Weekly sync", project: String?, tags: [String], segments: [Segment] = []
+    ) -> LoadedMeeting {
+        var loaded = MeetingFixtures.make(title: title, segments: segments)
+        loaded.meeting.updateFiling(MeetingFiling(project: project, tags: tags))
+        return loaded
+    }
+
+    @Test func projectOnlyMatchIsAHitWithoutSnippets() {
+        let loaded = filed(project: "Northwind Alpha", tags: ["budget"], segments: [segment(1, "hello")])
+
+        #expect(search.search("ALPHA", in: [loaded]) == [
+            SearchHit(meetingID: loaded.meeting.id, snippets: [], project: "Northwind Alpha"),
+        ])
+    }
+
+    @Test func tagMatchListsOnlyTheMatchingTags() {
+        let loaded = filed(project: "Northwind", tags: ["budget", "hiring", "budget review"])
+
+        #expect(search.search("Budget", in: [loaded]) == [
+            SearchHit(meetingID: loaded.meeting.id, snippets: [], tags: ["budget", "budget review"]),
+        ])
+    }
+
+    @Test func tagAndTranscriptMatchCarryBoth() {
+        let loaded = filed(project: nil, tags: ["budget"], segments: [segment(3, "The budget is tight.")])
+
+        let hit = search.search("budget", in: [loaded]).first
+
+        #expect(hit?.snippets == [SearchSnippet(source: .transcript, time: 3, text: "The budget is tight.")])
+        #expect(hit?.tags == ["budget"])
+        #expect(hit?.project == nil)
+    }
+
+    @Test func aHitWithoutAFilingMatchCarriesNeitherField() throws {
+        let loaded = filed(project: "Northwind", tags: ["hiring"], segments: [segment(3, "The budget is tight.")])
+
+        let hit = try #require(search.search("budget", in: [loaded]).first)
+
+        #expect(hit.project == nil)
+        #expect(hit.tags == nil)
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(hit)) as? [String: Any])
+        #expect(json["project"] == nil)
+        #expect(json["tags"] == nil)
+        #expect(search.search("travel", in: [loaded]).isEmpty)
+    }
+
     @Test func longTextIsCutAroundTheMatchAtWordBoundaries() {
         let text = "One two three four five six seven eight nine ten eleven twelve "
             + "Northwind thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"

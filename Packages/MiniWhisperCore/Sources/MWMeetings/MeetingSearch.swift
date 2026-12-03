@@ -18,18 +18,24 @@ public struct SearchSnippet: Codable, Sendable, Equatable {
     }
 }
 
-/// A matching meeting; a match in the title alone carries no snippets.
+/// A matching meeting; a match in the title, project or tags alone carries no snippets.
 public struct SearchHit: Codable, Sendable, Equatable {
     public var meetingID: UUID
     public var snippets: [SearchSnippet]
+    /// The meeting's project when it contains the query.
+    public var project: String?
+    /// The meeting's tags that contain the query; nil when none does.
+    public var tags: [String]?
 
-    public init(meetingID: UUID, snippets: [SearchSnippet]) {
+    public init(meetingID: UUID, snippets: [SearchSnippet], project: String? = nil, tags: [String]? = nil) {
         self.meetingID = meetingID
         self.snippets = snippets
+        self.project = project
+        self.tags = tags
     }
 }
 
-/// Case-insensitive substring search over titles, transcripts, notes and summaries.
+/// Case-insensitive substring search over titles, projects, tags, transcripts, notes and summaries.
 public struct MeetingSearch: Sendable {
     private static let snippetsPerMeeting = 2
     /// Characters of context kept on each side of a match.
@@ -41,11 +47,16 @@ public struct MeetingSearch: Sendable {
     public func search(_ query: String, in meetings: [LoadedMeeting]) -> [SearchHit] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return [] }
+        func matches(_ text: String) -> Bool { text.range(of: needle, options: .caseInsensitive) != nil }
         return meetings.compactMap { loaded in
             let snippets = snippets(for: needle, in: loaded)
-            guard !snippets.isEmpty || loaded.meeting.title.range(of: needle, options: .caseInsensitive) != nil
+            let project = loaded.meeting.filing?.project.flatMap { matches($0) ? $0 : nil }
+            let tags = loaded.meeting.filing?.tags.filter(matches) ?? []
+            guard !snippets.isEmpty || matches(loaded.meeting.title) || project != nil || !tags.isEmpty
             else { return nil }
-            return SearchHit(meetingID: loaded.meeting.id, snippets: snippets)
+            return SearchHit(
+                meetingID: loaded.meeting.id, snippets: snippets, project: project, tags: tags.isEmpty ? nil : tags
+            )
         }
     }
 

@@ -139,6 +139,10 @@ public enum MeetingMarkdown {
             "mode: \(meeting.mode.rawValue)",
         ]
         if let app = meeting.app { lines.append("app: \(yaml(app))") }
+        if let project = meeting.filing?.project { lines.append("project: \(yaml(project))") }
+        if let tags = meeting.filing?.tags, !tags.isEmpty {
+            lines.append("tags: \(flowList(tags))")
+        }
         lines += fields.map { "\($0.key): \($0.value)" }
         lines.append("---")
         return lines.joined(separator: "\n")
@@ -173,7 +177,11 @@ public enum MeetingMarkdown {
     }
 
     private static func speakerList(_ m: LoadedMeeting) -> String {
-        "[" + speakerNames(m).map { yaml($0, inFlow: true) }.joined(separator: ", ") + "]"
+        flowList(speakerNames(m))
+    }
+
+    private static func flowList(_ values: [String]) -> String {
+        "[" + values.map { yaml($0, inFlow: true) }.joined(separator: ", ") + "]"
     }
 
     private static func name(of speaker: Int, in m: LoadedMeeting) -> String {

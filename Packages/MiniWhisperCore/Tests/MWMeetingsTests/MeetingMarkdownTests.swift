@@ -121,6 +121,48 @@ import MWMeetings
         #expect(text.contains("# Q3: pricing #2"))
     }
 
+    private func filed(project: String?, tags: [String]) -> LoadedMeeting {
+        var loaded = MeetingFixtures.northwind()
+        loaded.meeting.updateFiling(MeetingFiling(project: project, tags: tags))
+        return loaded
+    }
+
+    @Test func frontMatterCarriesProjectAndTagsAfterTheApp() throws {
+        let loaded = filed(project: "Northwind", tags: ["rollout", "q3 launch"])
+
+        for text in [
+            MeetingMarkdown.transcript(loaded, generator: generator, timeZone: utc),
+            try MeetingMarkdown.summary(loaded, generator: generator, timeZone: utc),
+        ] {
+            let front = lines(text)
+            let app = try #require(front.firstIndex(of: "app: Zoom"))
+            #expect(front[app + 1] == "project: Northwind")
+            #expect(front[app + 2] == "tags: [rollout, q3 launch]")
+        }
+    }
+
+    @Test func frontMatterQuotesProjectAndTagsYAMLWouldMisread() {
+        let loaded = filed(project: "Q3: launch", tags: ["#infra", "a,b", "c++"])
+        let text = lines(MeetingMarkdown.transcript(loaded, generator: generator, timeZone: utc))
+
+        #expect(text.contains(#"project: "Q3: launch""#))
+        #expect(text.contains(##"tags: ["#infra", "a,b", c++]"##))
+    }
+
+    @Test func frontMatterLeavesOutWhatIsNotSet() throws {
+        let tagsOnly = lines(MeetingMarkdown.transcript(filed(project: nil, tags: ["rollout"]), generator: generator, timeZone: utc))
+        #expect(!tagsOnly.contains { $0.hasPrefix("project:") })
+        #expect(tagsOnly.contains("tags: [rollout]"))
+
+        let projectOnly = lines(MeetingMarkdown.transcript(filed(project: "Northwind", tags: []), generator: generator, timeZone: utc))
+        #expect(projectOnly.contains("project: Northwind"))
+        #expect(!projectOnly.contains { $0.hasPrefix("tags:") })
+
+        let handCleared = filed(project: nil, tags: [])
+        #expect(MeetingMarkdown.transcript(handCleared, generator: generator, timeZone: utc) == (try golden("northwind-transcript")))
+        #expect(try MeetingMarkdown.summary(handCleared, generator: generator, timeZone: utc) == (try golden("northwind-summary")))
+    }
+
     @Test func inRoomMeetingWithoutAppOrEnd() {
         var loaded = MeetingFixtures.make(mode: .inRoom)
         loaded.meeting.app = nil
