@@ -72,6 +72,10 @@ struct LivePage: View {
             } else {
                 Chip(model.captureChip, model.state == .recording ? .active : .inactive)
             }
+            if model.canStop {
+                // R8: while live, only the project can be set.
+                ProjectPill(model: model, choose: actions.setProject)
+            }
             if let connection = model.connectionChip {
                 Chip(connection, .warning)
             }

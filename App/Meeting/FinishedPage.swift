@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A stopped meeting (design §5.9 *Finished meeting*): the top bar with the back pill, Copy
-/// summary, Regenerate and Export ▾; the title, chips and the Summary · Transcript · Notes switch.
+/// summary, Regenerate and Export ▾; the title, chips, the project and tags, and the Summary ·
+/// Transcript · Notes switch.
 /// A test call's transcript shares the page with its Score pane; any other's has the Suggest
 /// names line above it.
 struct FinishedPage: View {
@@ -70,6 +71,9 @@ struct FinishedPage: View {
                 ForEach(Array(model.chips.enumerated()), id: \.offset) { _, chip in
                     Chip(chip.text, chip.kind, symbol: chip.symbol)
                 }
+            }
+            if model.showsFilingRow {
+                FilingRow(model: model, actions: actions)
             }
             SegmentedPill(selection: $model.selectedTab, options: [
                 (.summary, "Summary"), (.transcript, "Transcript"), (.notes, model.notesTabTitle),

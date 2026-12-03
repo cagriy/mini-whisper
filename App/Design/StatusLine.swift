@@ -13,14 +13,19 @@ struct StatusLine<Trailing: View>: View {
         case error
     }
 
-    private let text: String
+    private let text: Text
     private let kind: Kind
     private let trailing: Trailing
 
-    init(_ text: String, _ kind: Kind = .progress, @ViewBuilder trailing: () -> Trailing) {
+    /// `text` may set a run's weight, as a name in a sentence.
+    init(_ text: Text, _ kind: Kind = .progress, @ViewBuilder trailing: () -> Trailing) {
         self.text = text
         self.kind = kind
         self.trailing = trailing()
+    }
+
+    init(_ text: String, _ kind: Kind = .progress, @ViewBuilder trailing: () -> Trailing) {
+        self.init(Text(text), kind, trailing: trailing)
     }
 
     init(_ text: String, _ kind: Kind = .progress) where Trailing == EmptyView {
@@ -40,7 +45,7 @@ struct StatusLine<Trailing: View>: View {
             case .warning, .error:
                 EmptyView()
             }
-            Text(text)
+            text
                 .textStyle(.body)
                 .foregroundStyle(foreground)
                 .frame(maxWidth: .infinity, alignment: .leading)

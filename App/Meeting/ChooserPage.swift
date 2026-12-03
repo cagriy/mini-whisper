@@ -2,7 +2,8 @@ import MWMeetings
 import SwiftUI
 
 /// The chooser (design §5.9 *Chooser and Test Call setup*): the two modes, the system-audio note
-/// before the first remote meeting, the engine, then Start; or the test-call setup in its place.
+/// before the first remote meeting, the engine, the project, then Start; or the test-call setup in
+/// its place.
 struct ChooserPage: View {
     @Bindable var model: MeetingWindowModel
     let actions: MeetingActions
@@ -49,6 +50,7 @@ struct ChooserPage: View {
                 .textStyle(.body)
                 .foregroundStyle(DS.Colors.textSecondary)
             }
+            project
             HStack(spacing: DS.Space.s4) {
                 Button("Test Call…", action: model.openTestCallSetup)
                     .buttonStyle(.pill(.quiet))
@@ -62,6 +64,17 @@ struct ChooserPage: View {
                     .buttonStyle(.pill(.primary))
                     .keyboardShortcut(.defaultAction)
                     .disabled(!model.canStart)
+            }
+        }
+    }
+
+    /// R7: the project Start files the meeting under; none lets the summary choose.
+    private var project: some View {
+        HStack(spacing: DS.Space.s4) {
+            Text("Project").textStyle(.body).foregroundStyle(DS.Colors.textSecondary)
+            ProjectPill(model: model, choose: model.chooseProject)
+            if let note = model.chooserProjectNote {
+                Text(note).textStyle(.meta).foregroundStyle(DS.Colors.textTertiary)
             }
         }
     }
