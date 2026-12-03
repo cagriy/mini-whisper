@@ -9,6 +9,7 @@ import MWSupport
 import MWTestCall
 import MWUsage
 import MWVoices
+import os
 
 /// One meeting from Start to its summary (design §5.3, §5.6): capture held open with voice
 /// processing, the system-audio tap in a remote call, one supervised provider session, and
@@ -1081,6 +1082,109 @@ public final class MeetingController {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, meeting != nil, meeting?.title != title else { return }
         meeting?.rename(title)
+        await saveMeeting()
+    }
+
+    // MARK: - Filing
+
+    static let projectListFull = "Up to 100 projects. Remove one in Settings › Meetings."
+
+    /// Design §5 Interfaces, Controller: recording, paused or stopped; nil clears. Either way the
+    /// choice is the user's (R6). A name not in the config is added there first.
+    public func setProject(_ name: String?) async {
+        guard state == .recording || state.isPaused || state == .stopped, filable != nil else { return }
+        var project: String?
+        if let name {
+            guard let sanitised = ProjectName.sanitised(name), let configured = await configuredProject(sanitised)
+            else { return }
+            project = configured
+        }
+        // Read after the suspension: a summary may have filed the meeting meanwhile.
+        guard var filing = filable else { return }
+        if let project { filing.setProject(project) } else { filing.clearProject() }
+        await commit(filing, project == nil ? "project cleared" : "project set")
+    }
+
+    /// Stopped only; text `TagText` refuses and a thirteenth tag add nothing.
+    public func addTag(_ text: String) async {
+        guard state == .stopped, var filing = filable, filing.addTag(text) else { return }
+        await commit(filing, "tag added")
+    }
+
+    /// Stopped only.
+    public func removeTag(_ tag: String) async {
+        guard state == .stopped, var filing = filable, filing.tags.contains(tag) else { return }
+        filing.removeTag(tag)
+        await commit(filing, "tag removed")
+    }
+
+    /// Stopped only: the suggested project is created when new and assigned. When it cannot be
+    /// created the suggestion stays.
+    public func acceptProjectSuggestion() async {
+        guard state == .stopped, let suggestion = filable?.suggestedProject,
+              let project = await configuredProject(suggestion),
+              var filing = filable, filing.suggestedProject == suggestion
+        else { return }
+        filing.setProject(project)
+        await commit(filing, "suggestion accepted")
+    }
+
+    /// Stopped only: the name is not offered on this meeting again.
+    public func dismissProjectSuggestion() async {
+        guard state == .stopped, var filing = filable, filing.suggestedProject != nil else { return }
+        filing.dismissSuggestion()
+        await commit(filing, "suggestion dismissed")
+    }
+
+    /// A Settings rename (`to` a name) or delete (`to: nil`) reaching this session's meeting, in any
+    /// state. The config is the caller's.
+    public func refile(from old: String, to new: String?) async {
+        guard var filing = filable, filing.refile(from: old, to: new) else { return }
+        await commit(filing, "refiled")
+    }
+
+    /// The meeting's filing when it may be filed: there is a meeting and it is no test call (R17).
+    private var filable: MeetingFiling? {
+        guard let meeting, meeting.test == nil else { return nil }
+        return meeting.filing ?? MeetingFiling()
+    }
+
+    /// The configured spelling of `name`, adding it to the config first when it is new. Nil, with
+    /// an `.error`, when the list is full or the config cannot be written.
+    private func configuredProject(_ name: String) async -> String? {
+        func listed(_ config: Config) -> String? {
+            config.meetingProjects.first { ProjectName.same($0.name, name) }?.name
+        }
+        if let project = listed(await configStore.load()) { return project }
+        let refused = OSAllocatedUnfairLock<ProjectListError?>(initialState: nil)
+        do {
+            try await configStore.update { @Sendable config in
+                let error = config.addProject(name: name, hint: "")
+                refused.withLock { $0 = error }
+            }
+        } catch {
+            let reason = AnyError(error).description
+            log.error("project not added; config.json not written: \(reason)")
+            emit(.error("Could not save the project (\(reason))"))
+            return nil
+        }
+        switch refused.withLock({ $0 }) {
+        case nil, .duplicate?:
+            // A duplicate was added meanwhile: it is there in its own spelling.
+            return listed(await configStore.load())
+        case .full?:
+            emit(.error(Self.projectListFull))
+            return nil
+        case .empty?, .missing?:
+            return nil
+        }
+    }
+
+    /// Stores, emits and saves a hand edit. Logs carry no names or tags (R18).
+    private func commit(_ filing: MeetingFiling, _ action: String) async {
+        meeting?.updateFiling(filing)
+        emit(.filing(filing))
+        log.info("filing: \(action), tags \(filing.tags.count)")
         await saveMeeting()
     }
 
