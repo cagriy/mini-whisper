@@ -5,6 +5,19 @@
     <link>https://raw.githubusercontent.com/cagriy/mini-whisper/main/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Mini Whisper 0.9.0b8</title>
+      <sparkle:version>0.9.0b8</sparkle:version>
+      <sparkle:shortVersionString>0.9.0b8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;h3&gt;Added&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;Meeting projects and tags. The summary files each meeting under one of your projects, or suggests a new one, and adds up to five tags, in the request that already writes the summary. Change the project and tags on the meeting page; your edits survive Regenerate. Pick a project before or during a meeting. Manage projects in Settings › Meetings › Projects.&lt;/li&gt;&lt;li&gt;Meetings list filter by project and tag; Search matches project names and tags; exported Markdown carries &lt;code&gt;project:&lt;/code&gt; and &lt;code&gt;tags:&lt;/code&gt; in its front matter.&lt;/li&gt;&lt;/ul&gt;
+&lt;h3&gt;Changed&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;&lt;code&gt;mini-whisper meetings list&lt;/code&gt; accepts &lt;code&gt;--project &amp;lt;name&amp;gt;&lt;/code&gt; and &lt;code&gt;--tag &amp;lt;tag&amp;gt;&lt;/code&gt;, and its &lt;code&gt;--json&lt;/code&gt; rows carry &lt;code&gt;project&lt;/code&gt; and &lt;code&gt;tags&lt;/code&gt;. The MCP &lt;code&gt;list_meetings&lt;/code&gt; tool takes optional &lt;code&gt;project&lt;/code&gt; and &lt;code&gt;tag&lt;/code&gt;.&lt;/li&gt;&lt;/ul&gt;</description>
+      <pubDate>Thu, 03 Dec 2026 19:45:42 +0000</pubDate>
+      <enclosure url="https://github.com/cagriy/mini-whisper/releases/download/v0.9.0b8/MiniWhisper-0.9.0b8-arm64.dmg" sparkle:edSignature="DgRba29JM8aTblmvBSZ7zgqZkFca178gzA/GinrvdDL4S982YZ0pEbW9VxvO/+qWFMosV4LeA6jWYXhilAtJDA==" length="13586314" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Mini Whisper 0.9.0b7</title>
       <sparkle:version>0.9.0b7</sparkle:version>
       <sparkle:shortVersionString>0.9.0b7</sparkle:shortVersionString>
