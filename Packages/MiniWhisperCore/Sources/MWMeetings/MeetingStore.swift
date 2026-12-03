@@ -1,5 +1,15 @@
 import Foundation
+import MWConfig
 import MWSupport
+
+/// Some meetings of a project sweep could not be read or written; the rest were refiled.
+public struct RefileError: Error, Equatable, Sendable {
+    public let failed: Int
+
+    public init(failed: Int) {
+        self.failed = failed
+    }
+}
 
 /// Read-only access to stored meetings. The CLI and MCP server are handed only this, so
 /// no write is reachable from them (design §5.8).
@@ -103,6 +113,39 @@ public actor MeetingStore: MeetingReading {
 
     public func deleteVoices(_ id: UUID) throws {
         try Self.removeIfPresent(url(.voices, of: id))
+    }
+
+    /// A Settings rename (`to` a name) or delete (`to: nil`) of project `old` across stored meetings,
+    /// leaving out those a controller holds. A meeting that fails is skipped and the rest go on; the
+    /// index is written once, then `RefileError` reports the failures. Returns the number changed.
+    public func refile(project old: String, to new: String?, skipping held: Set<UUID>) throws -> Int {
+        var entries = try readIndexOrScan()
+        var touched = false
+        var changed = 0
+        var failed = 0
+        for index in entries.indices {
+            let id = entries[index].id
+            guard let project = entries[index].project, ProjectName.same(project, old), !held.contains(id) else {
+                continue
+            }
+            touched = true
+            do {
+                var meeting = try meeting(id)
+                var filing = meeting.filing ?? MeetingFiling()
+                if filing.refile(from: old, to: new) {
+                    meeting.updateFiling(filing)
+                    try Self.write(MeetingCoding.encoder().encode(meeting), to: url(.meeting, of: id))
+                    changed += 1
+                }
+                entries[index] = entry(for: meeting)
+            } catch {
+                failed += 1
+                Log.meeting.warning("refile skipped meeting \(id.uuidString): \(AnyError(error).description)")
+            }
+        }
+        if touched { try writeIndex(entries) }
+        if failed > 0 { throw RefileError(failed: failed) }
+        return changed
     }
 
     /// Rebuilds `index.json` from the meeting folders and writes it.
@@ -261,7 +304,9 @@ public actor MeetingStore: MeetingReading {
             audioBytes: (attributes?[.size] as? Int) ?? 0,
             excerpt: meeting.summary.map { SummaryDocument.excerpt(ofSummary: $0.text) }
                 ?? firstSegment(of: meeting.id)?.text ?? "",
-            test: meeting.test
+            test: meeting.test,
+            project: meeting.filing?.project,
+            tags: meeting.filing.flatMap { $0.tags.isEmpty ? nil : $0.tags }
         )
     }
 

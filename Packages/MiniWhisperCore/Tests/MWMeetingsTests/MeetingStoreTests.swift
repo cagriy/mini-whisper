@@ -442,6 +442,132 @@ import MWMeetings
         #expect(try fixture.store.readVoices(meeting.id) == nil)
     }
 
+    // MARK: - Filing
+
+    private func filed(
+        _ title: String, project: String?, projectByUser: Bool = false, tags: [String] = [],
+        startedAt: Date = Date(timeIntervalSince1970: 1_794_222_000)
+    ) -> Meeting {
+        var meeting = MeetingFixtures.make(title: title, startedAt: startedAt).meeting
+        meeting.updateFiling(MeetingFiling(project: project, projectByUser: projectByUser, tags: tags))
+        return meeting
+    }
+
+    @Test func indexEntryCarriesTheProjectAndTags() async throws {
+        let fixture = try Fixture()
+        var meeting = MeetingFixtures.make().meeting
+        try await fixture.store.create(meeting)
+
+        meeting.updateFiling(MeetingFiling(project: "Northwind", tags: ["budget", "q3 launch"]))
+        try await fixture.store.update(meeting)
+
+        let entry = try #require(try fixture.store.index().first)
+        #expect(entry.project == "Northwind")
+        #expect(entry.tags == ["budget", "q3 launch"])
+    }
+
+    @Test func anUnfiledEntryEncodesWithoutProjectOrTags() async throws {
+        let fixture = try Fixture()
+        var meeting = MeetingFixtures.make().meeting
+        meeting.updateFiling(MeetingFiling(projectByUser: true))
+        try await fixture.store.create(meeting)
+
+        let entry = try #require(try fixture.store.index().first)
+        #expect(entry.project == nil)
+        #expect(entry.tags == nil)
+        let json = try #require(
+            JSONSerialization.jsonObject(with: MeetingCoding.encoder().encode(entry)) as? [String: Any]
+        )
+        #expect(json["project"] == nil)
+        #expect(json["tags"] == nil)
+    }
+
+    @Test func anOlderIndexDecodesUnfiled() throws {
+        let url = try #require(Bundle.module.url(forResource: "index-v0.5", withExtension: "json", subdirectory: "Fixtures"))
+
+        let index = try MeetingCoding.decoder().decode([IndexEntry].self, from: Data(contentsOf: url))
+
+        let entry = try #require(index.first)
+        #expect(entry.project == nil)
+        #expect(entry.tags == nil)
+    }
+
+    @Test func refileRenamesMatchingMeetingsIgnoringCase() async throws {
+        let fixture = try Fixture()
+        let alpha = filed("Alpha one", project: "Alpha", projectByUser: true, tags: ["budget"])
+        let lower = filed("Alpha two", project: "alpha")
+        let beta = filed("Beta", project: "Beta")
+        let unfiled = MeetingFixtures.make(title: "Unfiled").meeting
+        for meeting in [alpha, lower, beta, unfiled] { try await fixture.store.create(meeting) }
+
+        let count = try await fixture.store.refile(project: "ALPHA", to: "Apex", skipping: [])
+
+        #expect(count == 2)
+        let renamed = try fixture.store.meeting(alpha.id).filing
+        #expect(renamed?.project == "Apex")
+        #expect(renamed?.projectByUser == true)
+        #expect(renamed?.tags == ["budget"])
+        #expect(try fixture.store.meeting(lower.id).filing?.project == "Apex")
+        #expect(try fixture.store.meeting(beta.id).filing?.project == "Beta")
+        #expect(try fixture.store.meeting(unfiled.id).filing == nil)
+        let projects = Dictionary(uniqueKeysWithValues: try fixture.store.index().map { ($0.id, $0.project) })
+        #expect(projects[alpha.id] == "Apex")
+        #expect(projects[lower.id] == "Apex")
+        #expect(projects[beta.id] == "Beta")
+        #expect(projects[unfiled.id] == .some(nil))
+    }
+
+    @Test func refileToNilClearsAndHandsTheProjectBack() async throws {
+        let fixture = try Fixture()
+        let meeting = filed("Alpha", project: "Alpha", projectByUser: true, tags: ["budget"])
+        try await fixture.store.create(meeting)
+
+        let count = try await fixture.store.refile(project: "Alpha", to: nil, skipping: [])
+
+        #expect(count == 1)
+        let filing = try #require(try fixture.store.meeting(meeting.id).filing)
+        #expect(filing.project == nil)
+        #expect(filing.projectByUser == false)
+        #expect(filing.tags == ["budget"])
+        let entry = try #require(try fixture.store.index().first)
+        #expect(entry.project == nil)
+        #expect(entry.tags == ["budget"])
+    }
+
+    @Test func refileSkipsHeldMeetings() async throws {
+        let fixture = try Fixture()
+        let held = filed("Held", project: "Alpha")
+        let stored = filed("Stored", project: "Alpha")
+        for meeting in [held, stored] { try await fixture.store.create(meeting) }
+
+        let count = try await fixture.store.refile(project: "Alpha", to: "Apex", skipping: [held.id])
+
+        #expect(count == 1)
+        #expect(try fixture.store.meeting(held.id).filing?.project == "Alpha")
+        #expect(try fixture.store.meeting(stored.id).filing?.project == "Apex")
+        #expect(try fixture.store.index().first { $0.id == held.id }?.project == "Alpha")
+    }
+
+    @Test func refileRenamesTheRestWhenOneMeetingFails() async throws {
+        let fixture = try Fixture()
+        let broken = filed("Broken", project: "Alpha")
+        let first = filed("First", project: "Alpha")
+        let second = filed("Second", project: "Alpha")
+        for meeting in [broken, first, second] { try await fixture.store.create(meeting) }
+        try Data("not json".utf8).write(to: fixture.folder(broken.id).appendingPathComponent("meeting.json"))
+
+        await #expect(throws: RefileError(failed: 1)) {
+            try await fixture.store.refile(project: "Alpha", to: "Apex", skipping: [])
+        }
+
+        #expect(try fixture.store.meeting(first.id).filing?.project == "Apex")
+        #expect(try fixture.store.meeting(second.id).filing?.project == "Apex")
+        let projects = Dictionary(uniqueKeysWithValues: try fixture.store.index().map { ($0.id, $0.project) })
+        #expect(projects[first.id] == "Apex")
+        #expect(projects[second.id] == "Apex")
+        #expect(projects[broken.id] == "Alpha")
+    }
+
     // MARK: - Statistics reads
 
     @Test func meetingReadsOnlyMeetingJSON() async throws {

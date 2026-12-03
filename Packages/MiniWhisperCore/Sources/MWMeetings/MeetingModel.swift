@@ -415,6 +415,10 @@ public struct IndexEntry: Codable, Sendable, Equatable, Identifiable {
     /// `SummaryDocument.excerpt(ofSummary:)`, or else the first segment's text.
     public var excerpt: String
     public var test: TestCallTag?
+    /// `MeetingFiling.project`.
+    public var project: String?
+    /// `MeetingFiling.tags`, nil when there are none.
+    public var tags: [String]?
 
     public init(
         id: UUID,
@@ -430,7 +434,9 @@ public struct IndexEntry: Codable, Sendable, Equatable, Identifiable {
         hasSummary: Bool,
         audioBytes: Int,
         excerpt: String,
-        test: TestCallTag? = nil
+        test: TestCallTag? = nil,
+        project: String? = nil,
+        tags: [String]? = nil
     ) {
         self.id = id
         self.title = title
@@ -446,6 +452,8 @@ public struct IndexEntry: Codable, Sendable, Equatable, Identifiable {
         self.audioBytes = audioBytes
         self.excerpt = excerpt
         self.test = test
+        self.project = project
+        self.tags = tags
     }
 }
 
