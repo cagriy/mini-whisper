@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The Meetings page (design §5.9, R18): the count line with Show in Finder, then the stored
-/// meetings by day, or the empty state before the first.
+/// The Meetings page (design §5.9, R18): the count line with Show in Finder and the project and
+/// tag filter (design v13 R12), then the stored meetings by day, or the empty state before the first.
 struct MeetingsPage: View {
     let model: MeetingsListModel
 
@@ -20,15 +20,21 @@ struct MeetingsPage: View {
                     Button("Show in Finder", action: model.showInFinder)
                         .buttonStyle(.plain)
                         .foregroundStyle(DS.Colors.accent)
+                    Spacer(minLength: 0)
+                    filterMenus
                 }
                 .textStyle(.body)
                 .foregroundStyle(DS.Colors.textSecondary)
                 .padding(.top, -DS.Space.s5)
                 if let error = model.errorMessage { StatusLine(error, .warning) }
-                LazyVStack(alignment: .leading, spacing: DS.Space.s1) {
-                    ForEach(model.days) { day in
-                        DayHeader(day.title)
-                        ForEach(day.rows) { row in rowView(row) }
+                if let noMatches = model.noMatches {
+                    NoMatchesView(noMatches: noMatches, reset: model.resetFilter)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: DS.Space.s1) {
+                        ForEach(model.days) { day in
+                            DayHeader(day.title)
+                            ForEach(day.rows) { row in rowView(row) }
+                        }
                     }
                 }
             }
@@ -63,7 +69,7 @@ struct MeetingsPage: View {
                         .lineLimit(1)
                 }
                 HStack(spacing: DS.Space.s4) {
-                    Text(row.meta)
+                    metaText(row)
                         .textStyle(.meta)
                         .monospacedDigit()
                         .foregroundStyle(DS.Colors.textTertiary)
@@ -87,6 +93,33 @@ struct MeetingsPage: View {
             Divider()
             Button("Delete…") { model.requestDelete(row) }.disabled(!model.canDelete(row))
         }
+    }
+
+    /// Project and Tag, Set while they hold a choice (decision 94), then Reset.
+    @ViewBuilder private var filterMenus: some View {
+        PillMenu(title: model.projectMenuTitle, appearance: model.filter.project == .all ? .plain : .set) {
+            model.projectChoices.map { choice in
+                PillMenu.Item(title: choice.title, separated: choice.separated, checked: choice.checked) {
+                    model.filter.project = choice.value
+                }
+            }
+        }
+        PillMenu(title: model.tagMenuTitle, appearance: model.filter.tag == nil ? .plain : .set) {
+            model.tagChoices.map { choice in
+                PillMenu.Item(title: choice.title, checked: choice.checked) { model.filter.tag = choice.value }
+            }
+        }
+        if model.filter.isActive {
+            Button("Reset", action: model.resetFilter)
+                .buttonStyle(.plain)
+                .foregroundStyle(DS.Colors.accent)
+        }
+    }
+
+    /// The project leads the meta in the accent.
+    private func metaText(_ row: MeetingsListModel.Row) -> Text {
+        guard let project = row.project else { return Text(row.meta) }
+        return Text(project).fontWeight(.medium).foregroundStyle(DS.Colors.accent) + Text(" · \(row.meta)")
     }
 
     private func actions(_ row: MeetingsListModel.Row) -> some View {
@@ -114,6 +147,31 @@ struct MeetingsPage: View {
         renaming = nil
         let title = renameDraft
         Task { await model.rename(row, to: title) }
+    }
+}
+
+/// A filter nothing matches: what it was, and Reset filter.
+private struct NoMatchesView: View {
+    let noMatches: MeetingsListModel.NoMatches
+    let reset: () -> Void
+
+    var body: some View {
+        VStack(spacing: DS.Space.s2) {
+            Text(noMatches.title)
+                .textStyle(.title)
+                .foregroundStyle(DS.Colors.text)
+            if let detail = noMatches.detail {
+                Text(detail)
+                    .textStyle(.body)
+                    .foregroundStyle(DS.Colors.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            Button("Reset filter", action: reset)
+                .buttonStyle(.pill(size: .small))
+                .padding(.top, DS.Space.s4)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, DS.Space.s10)
     }
 }
 

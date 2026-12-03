@@ -1,4 +1,5 @@
 import Foundation
+import MWConfig
 import MWMeetings
 import MWSupport
 import MWUsage
@@ -37,6 +38,38 @@ final class MeetingsListModel {
         var export: @MainActor (MeetingExporter.Kind, UUID) -> Void
         var startMeeting: @MainActor () -> Void
         var showInFinder: @MainActor () -> Void
+        /// The configured project names.
+        var projects: @MainActor () -> [String] = { [] }
+    }
+
+    /// Design v13 R12: one project (or No project) and one tag, combined with AND. Not kept across
+    /// launches.
+    struct Filter: Equatable {
+        enum Project: Equatable {
+            case all
+            /// Meetings without a project, test calls left out.
+            case none
+            case named(String)
+        }
+
+        var project = Project.all
+        var tag: String?
+
+        var isActive: Bool { project != .all || tag != nil }
+    }
+
+    /// One entry of a filter menu.
+    struct FilterChoice<Value: Equatable>: Equatable {
+        let value: Value
+        let title: String
+        var checked = false
+        var separated = false
+    }
+
+    /// A filter nothing matches.
+    struct NoMatches: Equatable {
+        let title: String
+        let detail: String?
     }
 
     struct Row: Identifiable, Equatable {
@@ -54,6 +87,8 @@ final class MeetingsListModel {
         let audioBytes: Int
         /// A test call: the TEST chip follows the title (R23).
         let isTest: Bool
+        /// Leads the meta line (design v13 R12).
+        var project: String?
     }
 
     struct DayGroup: Identifiable, Equatable {
@@ -89,6 +124,7 @@ final class MeetingsListModel {
     private(set) var entries: [IndexEntry] = []
     private(set) var pendingDeletion: Deletion?
     private(set) var errorMessage: String?
+    var filter = Filter()
 
     init(deps: Dependencies) {
         self.deps = deps
@@ -100,7 +136,7 @@ final class MeetingsListModel {
 
     var days: [DayGroup] {
         var groups: [(day: Date, rows: [Row])] = []
-        for entry in entries {
+        for entry in visibleEntries {
             let day = deps.calendar.startOfDay(for: entry.startedAt)
             if groups.last?.day == day {
                 groups[groups.count - 1].rows.append(row(for: entry))
@@ -111,11 +147,61 @@ final class MeetingsListModel {
         return groups.map { DayGroup(id: $0.day, title: dayTitle($0.day), rows: $0.rows) }
     }
 
-    /// "12 meetings · 310 MB audio", under the page title.
+    /// "12 meetings · 310 MB audio", under the page title; "2 of 12 meetings" while filtered.
     var footer: String {
+        if filter.isActive { return "\(visibleEntries.count) of \(Self.plural(entries.count, "meeting"))" }
         let audio = entries.reduce(0) { $0 + $1.audioBytes }
         let count = Self.plural(entries.count, "meeting")
         return audio > 0 ? "\(count) · \(Self.size(audio)) audio" : count
+    }
+
+    var projectMenuTitle: String {
+        switch filter.project {
+        case .all: "Project: All"
+        case .none: "Project: No project"
+        case .named(let name): "Project: \(name)"
+        }
+    }
+
+    var tagMenuTitle: String { "Tag: \(filter.tag ?? "All")" }
+
+    /// All, the configured and the indexed project names sorted ignoring case, then No project.
+    var projectChoices: [FilterChoice<Filter.Project>] {
+        let named = projectNames.map { FilterChoice(value: Filter.Project.named($0), title: $0) }
+        return ([FilterChoice(value: .all, title: "All")] + named + [
+            FilterChoice(value: .none, title: "No project", separated: true),
+        ]).map { choice in
+            var choice = choice
+            choice.checked = choice.value == filter.project
+            return choice
+        }
+    }
+
+    /// All, then the 40 most used tags alphabetically, and the set tag when it is not among them.
+    var tagChoices: [FilterChoice<String?>] {
+        var tags = FilingVocabulary.tags(in: entries, limit: Self.tagMenuLimit).map(\.tag)
+        if let set = filter.tag, !tags.contains(set) { tags.append(set) }
+        tags.sort { $0.caseInsensitiveCompare($1) == .orderedAscending }
+        return [FilterChoice(value: nil, title: "All", checked: filter.tag == nil)]
+            + tags.map { FilterChoice(value: $0, title: $0, checked: $0 == filter.tag) }
+    }
+
+    /// A filter nothing matches, naming it.
+    var noMatches: NoMatches? {
+        guard filter.isActive, !entries.isEmpty, visibleEntries.isEmpty else { return nil }
+        let detail: String? = switch (filter.project, filter.tag) {
+        case (.named(let name), let tag?): "Nothing is filed under \(name) with the tag \(tag)."
+        case (.named(let name), nil): "Nothing is filed under \(name)."
+        case (.none, let tag?): "No meetings without a project have the tag \(tag)."
+        case (.all, let tag?): "No meetings have the tag \(tag)."
+        // Every meeting is filed: the design names no sentence for it.
+        case (.none, nil), (.all, nil): nil
+        }
+        return NoMatches(title: "No meetings match", detail: detail)
+    }
+
+    func resetFilter() {
+        filter = Filter()
     }
 
     /// R16: before the first meeting, the message naming the hotkey.
@@ -154,6 +240,7 @@ final class MeetingsListModel {
             let library = deps.library
             let listed = library.isIndexMissing ? try await library.refreshIndex() : try library.index()
             entries = listed.sorted { $0.startedAt > $1.startedAt }
+            keepExistingFilter()
             errorMessage = nil
         } catch {
             show(error, doing: "list")
@@ -226,6 +313,43 @@ final class MeetingsListModel {
 
     func showInFinder() { deps.showInFinder() }
 
+    // MARK: - Filtering
+
+    private static let tagMenuLimit = 40
+
+    private var visibleEntries: [IndexEntry] {
+        guard filter.isActive else { return entries }
+        return entries.filter { entry in
+            let project = switch filter.project {
+            case .all: true
+            case .none: entry.project == nil && entry.test == nil
+            case .named(let name): entry.project.map { ProjectName.same($0, name) } ?? false
+            }
+            return project && (filter.tag.map { entry.tags?.contains($0) ?? false } ?? true)
+        }
+    }
+
+    /// The configured names, then those only the index holds, one per name ignoring case.
+    private var projectNames: [String] {
+        var names: [String] = []
+        for name in deps.projects() + entries.compactMap(\.project)
+        where !names.contains(where: { ProjectName.same($0, name) }) {
+            names.append(name)
+        }
+        return names.sorted { $0.caseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    /// A renamed or deleted project, or a tag no meeting carries any longer, falls back to All; a
+    /// project still there takes its current spelling.
+    private func keepExistingFilter() {
+        if case .named(let name) = filter.project {
+            filter.project = projectNames.first { ProjectName.same($0, name) }.map { .named($0) } ?? .all
+        }
+        if let tag = filter.tag, !entries.contains(where: { $0.tags?.contains(tag) ?? false }) {
+            filter.tag = nil
+        }
+    }
+
     // MARK: - Presentation
 
     private func row(for entry: IndexEntry) -> Row {
@@ -239,7 +363,8 @@ final class MeetingsListModel {
             meta: meta(of: entry),
             time: timeFormat.string(from: entry.startedAt),
             audioBytes: entry.audioBytes,
-            isTest: entry.test != nil
+            isTest: entry.test != nil,
+            project: entry.project
         )
     }
 

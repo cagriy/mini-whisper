@@ -535,7 +535,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             open: { [weak self] in try await self?.meetings?.open($0) },
             export: export,
             startMeeting: { [weak self] in self?.meetings?.openChooser() },
-            showInFinder: { Self.showInFinder(store) }
+            showInFinder: { Self.showInFinder(store) },
+            projects: { [weak self] in self?.config.meetingProjects.map(\.name) ?? [] }
         )
     }
 
@@ -622,7 +623,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// rest through `ConfigStore` directly.
     private func apply(_ config: Config) {
         let typingChanged = config.typingWPM != self.config.typingWPM
+        let projectsChanged = config.meetingProjects != self.config.meetingProjects
         self.config = config
+        // A rename or delete reaches the config after the list's own reload, whose filter may still
+        // name the old project.
+        if projectsChanged, let main { Task { await main.model.meetings.reload() } }
         // R36: the one config-change consumer there is, so Settings sees a rule the
         // correction window just saved (N4).
         main?.model.settings.refresh(from: config)

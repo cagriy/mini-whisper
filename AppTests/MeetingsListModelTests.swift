@@ -25,13 +25,15 @@ import Testing
         audio: Int = 23_000_000,
         excerpt: String = "The rollout stays on schedule.",
         engine: MeetingEngine = .speechmaticsStandard,
-        test: TestCallTag? = nil
+        test: TestCallTag? = nil,
+        project: String? = nil,
+        tags: [String]? = nil
     ) -> IndexEntry {
         let start = now.addingTimeInterval(-hoursAgo * 3600)
         return IndexEntry(
             id: UUID(), title: title, startedAt: start, endedAt: start.addingTimeInterval(duration), duration: duration,
             mode: mode, app: "Zoom", engine: engine, speakerCount: speakers, costUSD: cost,
-            hasSummary: summary, audioBytes: audio, excerpt: excerpt, test: test
+            hasSummary: summary, audioBytes: audio, excerpt: excerpt, test: test, project: project, tags: tags
         )
     }
 
@@ -48,6 +50,7 @@ import Testing
         var openRetitles: [String] = []
         var startedMeetings = 0
         var finderShows = 0
+        var projects: [String] = []
         lazy var model = MeetingsListModel(deps: MeetingsListModel.Dependencies(
             library: library,
             now: { MeetingsListModelTests.now },
@@ -62,7 +65,8 @@ import Testing
             open: { [unowned self] in opened.append($0) },
             export: { [unowned self] kind, id in exports.append((kind, id)) },
             startMeeting: { [unowned self] in startedMeetings += 1 },
-            showInFinder: { [unowned self] in finderShows += 1 }
+            showInFinder: { [unowned self] in finderShows += 1 },
+            projects: { [weak self] in self?.projects ?? [] }
         ))
 
         init(_ library: StubMeetingLibrary) {
@@ -335,5 +339,196 @@ import Testing
         await model.open(rows(model)[0])
 
         #expect(harness.opened == [rows(model)[0].id])
+    }
+
+    // MARK: - Filter (design v13 R12)
+
+    /// Five meetings: two under Northwind rollout, one under Hiring 2027, one unfiled and one test call.
+    private static func filed() -> [IndexEntry] {
+        [
+            entry("Pricing review", hoursAgo: 1, audio: 10_000_000, project: "Northwind rollout",
+                  tags: ["pricing", "q1 budget"]),
+            entry("Onboarding walk-through", hoursAgo: 2, project: "Northwind rollout", tags: ["onboarding"]),
+            entry("Interview debrief", hoursAgo: 3, project: "Hiring 2027", tags: ["pricing"]),
+            entry("Data centre move", hoursAgo: 4, tags: ["pricing"]),
+            entry("Test call · Sprint planning", hoursAgo: 5, test: sprintPlanning()),
+        ]
+    }
+
+    private func titles(_ model: MeetingsListModel) -> [String] {
+        rows(model).map(\.title)
+    }
+
+    @Test func aNewModelHoldsNoFilter() async {
+        let model = await Harness(StubMeetingLibrary(Self.filed())).loaded()
+
+        #expect(model.filter == MeetingsListModel.Filter())
+        #expect(model.filter.isActive == false)
+        #expect(model.projectMenuTitle == "Project: All")
+        #expect(model.tagMenuTitle == "Tag: All")
+        #expect(titles(model).count == 5)
+    }
+
+    @Test func projectChoicesJoinConfiguredAndIndexedNames() async {
+        let harness = Harness(StubMeetingLibrary(Self.filed() + [
+            Self.entry("Kick-off", hoursAgo: 6, project: "website refresh"),
+        ]))
+        harness.projects = ["Website refresh", "alpha", "Northwind rollout"]
+        let model = await harness.loaded()
+
+        let choices = model.projectChoices
+        #expect(choices.map(\.title) == [
+            "All", "alpha", "Hiring 2027", "Northwind rollout", "Website refresh", "No project",
+        ])
+        #expect(choices.map(\.value) == [
+            .all, .named("alpha"), .named("Hiring 2027"), .named("Northwind rollout"), .named("Website refresh"), .none,
+        ])
+        #expect(choices.map(\.separated) == [false, false, false, false, false, true])
+        #expect(choices.map(\.checked) == [true, false, false, false, false, false])
+
+        model.filter.project = .named("Hiring 2027")
+        #expect(model.projectChoices.filter(\.checked).map(\.title) == ["Hiring 2027"])
+        model.filter.project = .none
+        #expect(model.projectChoices.filter(\.checked).map(\.title) == ["No project"])
+    }
+
+    @Test func tagChoicesAreTheFortyMostUsedAlphabeticallyPlusTheSetTag() async throws {
+        // 40 tags on two meetings each, then one on a single meeting.
+        let common = (0..<40).map { String(format: "tag %02d", 39 - $0) }
+        let entries = common.flatMap { tag in
+            [Self.entry("A", hoursAgo: 1, tags: [tag]), Self.entry("B", hoursAgo: 2, tags: [tag])]
+        } + [Self.entry("Rare", hoursAgo: 3, tags: ["a rare one"])]
+        let model = await Harness(StubMeetingLibrary(entries)).loaded()
+
+        let choices = model.tagChoices
+        #expect(choices.first?.title == "All")
+        #expect(choices.first?.value == nil)
+        #expect(choices.dropFirst().map(\.title) == common.sorted())
+        #expect(choices.contains { $0.title == "a rare one" } == false)
+
+        model.filter.tag = "a rare one"
+        let set = model.tagChoices
+        #expect(set.dropFirst().map(\.title) == (common + ["a rare one"]).sorted())
+        #expect(set.filter(\.checked).map(\.value) == ["a rare one"])
+    }
+
+    @Test func filterByProjectIgnoringCase() async {
+        let model = await Harness(StubMeetingLibrary(Self.filed())).loaded()
+
+        model.filter.project = .named("northwind ROLLOUT")
+        #expect(titles(model) == ["Pricing review", "Onboarding walk-through"])
+    }
+
+    @Test func noProjectLeavesOutTestCalls() async {
+        let model = await Harness(StubMeetingLibrary(Self.filed())).loaded()
+
+        model.filter.project = .none
+        #expect(titles(model) == ["Data centre move"])
+        #expect(model.projectMenuTitle == "Project: No project")
+    }
+
+    @Test func filterByTagAndByBoth() async {
+        let model = await Harness(StubMeetingLibrary(Self.filed())).loaded()
+
+        model.filter.tag = "pricing"
+        #expect(titles(model) == ["Pricing review", "Interview debrief", "Data centre move"])
+        #expect(model.tagMenuTitle == "Tag: pricing")
+
+        model.filter.project = .named("Northwind rollout")
+        #expect(titles(model) == ["Pricing review"])
+        #expect(model.projectMenuTitle == "Project: Northwind rollout")
+
+        model.filter.project = .none
+        #expect(titles(model) == ["Data centre move"])
+    }
+
+    @Test func footerCountsTheMatchesWithoutAudioWhileFiltered() async {
+        let model = await Harness(StubMeetingLibrary(Self.filed())).loaded()
+        #expect(model.footer == "5 meetings · 102 MB audio")
+
+        model.filter.project = .named("Northwind rollout")
+        #expect(model.footer == "2 of 5 meetings")
+
+        model.filter.tag = "nothing"
+        #expect(model.footer == "0 of 5 meetings")
+    }
+
+    @Test func noMatchesNamesTheFilter() async {
+        let model = await Harness(StubMeetingLibrary(Self.filed())).loaded()
+        #expect(model.noMatches == nil)
+
+        model.filter = MeetingsListModel.Filter(project: .named("Hiring 2027"), tag: "onboarding")
+        #expect(model.noMatches == MeetingsListModel.NoMatches(
+            title: "No meetings match", detail: "Nothing is filed under Hiring 2027 with the tag onboarding."
+        ))
+        #expect(model.emptyState == nil)
+
+        model.filter = MeetingsListModel.Filter(project: .named("Website refresh"))
+        #expect(model.noMatches?.detail == "Nothing is filed under Website refresh.")
+
+        model.filter = MeetingsListModel.Filter(project: .none, tag: "onboarding")
+        #expect(model.noMatches?.detail == "No meetings without a project have the tag onboarding.")
+
+        model.filter = MeetingsListModel.Filter(tag: "roadmap")
+        #expect(model.noMatches?.detail == "No meetings have the tag roadmap.")
+
+        model.resetFilter()
+        #expect(model.filter == MeetingsListModel.Filter())
+        #expect(model.noMatches == nil)
+        #expect(titles(model).count == 5)
+    }
+
+    @Test func reloadKeepsAFilterValueThatStillExists() async {
+        let harness = Harness(StubMeetingLibrary(Self.filed()))
+        harness.projects = ["Website refresh"]
+        let model = await harness.loaded()
+        model.filter = MeetingsListModel.Filter(project: .named("Northwind rollout"), tag: "onboarding")
+
+        await model.reload()
+        #expect(model.filter == MeetingsListModel.Filter(project: .named("Northwind rollout"), tag: "onboarding"))
+
+        // A configured project with no meetings still exists.
+        model.filter = MeetingsListModel.Filter(project: .named("Website refresh"))
+        await model.reload()
+        #expect(model.filter.project == .named("Website refresh"))
+
+        model.filter = MeetingsListModel.Filter(project: .none)
+        await model.reload()
+        #expect(model.filter.project == .none)
+    }
+
+    @Test func reloadTakesTheCurrentSpellingOfTheProject() async {
+        let model = await Harness(StubMeetingLibrary(Self.filed())).loaded()
+        model.filter.project = .named("HIRING 2027")
+
+        await model.reload()
+        #expect(model.filter.project == .named("Hiring 2027"))
+    }
+
+    @Test func reloadResetsAVanishedProjectOrTag() async throws {
+        let harness = Harness(StubMeetingLibrary(Self.filed()))
+        harness.projects = ["Hiring 2027"]
+        let model = await harness.loaded()
+        let debrief = try #require(rows(model).first { $0.title == "Interview debrief" })
+        let onboarding = try #require(rows(model).first { $0.title == "Onboarding walk-through" })
+        model.filter = MeetingsListModel.Filter(project: .named("Hiring 2027"), tag: "onboarding")
+
+        // Deleted in Settings: gone from the config and from its only meeting.
+        harness.projects = []
+        try await harness.library.delete(debrief.id)
+        await model.reload()
+        #expect(model.filter == MeetingsListModel.Filter(tag: "onboarding"))
+
+        // The last meeting carrying the tag.
+        try await harness.library.delete(onboarding.id)
+        await model.reload()
+        #expect(model.filter == MeetingsListModel.Filter())
+    }
+
+    @Test func rowsCarryTheirProjectForTheMeta() async {
+        let model = await Harness(StubMeetingLibrary(Self.filed())).loaded()
+
+        #expect(rows(model).map(\.project) == ["Northwind rollout", "Northwind rollout", "Hiring 2027", nil, nil])
+        #expect(rows(model).first?.meta == "48 min · Remote call · 3 speakers · $0.40")
     }
 }
