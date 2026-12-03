@@ -143,6 +143,8 @@ public struct Config: Equatable, Sendable {
     /// Seconds without speech before a recording meeting asks whether to stop; 0 is Off.
     public var meetingSilenceStopSeconds = 60
     public static let meetingSilenceStopChoices = [0, 60, 120, 300]
+    public var meetingProjects: [MeetingProject] = []
+    public var meetingDefaultProject: String?
     public var voice = VoiceSettings()
     public var pricingOverrides: [String: Double] = [:]
     public var usage: [String: DayUsage] = [:]
@@ -173,6 +175,7 @@ public struct Config: Equatable, Sendable {
             validated.meetingSilenceStopSeconds = 60
         }
         validated.voice = voice.validated()
+        (validated.meetingProjects, validated.meetingDefaultProject) = validatedProjects()
         var claimed: Set<String> = []
         validated.profiles = profiles.map { profile in
             var profile = profile
@@ -239,6 +242,8 @@ extension Config: Codable {
         static let meetingUserNameAliases = "meeting_user_name_aliases"
         static let meetingNamingExplained = "meeting_naming_explained"
         static let meetingSilenceStopSeconds = "meeting_silence_stop_seconds"
+        static let meetingProjects = "meeting_projects"
+        static let meetingDefaultProject = "meeting_default_project"
         static let voiceLocalEnabled = "voice_local_enabled"
         static let voiceSpeechmaticsEnabled = "voice_speechmatics_enabled"
         static let voiceSureThreshold = "voice_sure_threshold"
@@ -270,7 +275,7 @@ extension Config: Codable {
             meetingNamingEnabled, meetingNamingAutoApply, meetingUserNameAliases, meetingNamingExplained,
             voiceLocalEnabled, voiceSpeechmaticsEnabled, voiceSureThreshold, voiceSuggestThreshold,
             voiceMargin, voiceMinSpeechSeconds, voiceBufferSeconds, voiceSpeechmaticsSensitivity,
-            timelineSidebarFolded, typingWPM,
+            timelineSidebarFolded, typingWPM, meetingProjects, meetingDefaultProject,
         ]
     }
 
@@ -335,6 +340,8 @@ extension Config: Codable {
         mainWindowFrame = try? value(Key.mainWindowFrame)
         // `try?` for the same reason: a wrong-typed threshold reads as the default.
         if let value: Int = try? value(Key.meetingSilenceStopSeconds) { meetingSilenceStopSeconds = value }
+        if let value: [MeetingProject] = try? value(Key.meetingProjects) { meetingProjects = value }
+        meetingDefaultProject = try? value(Key.meetingDefaultProject)
         if let value: Bool = try? value(Key.voiceLocalEnabled) { voice.localEnabled = value }
         if let value: Bool = try? value(Key.voiceSpeechmaticsEnabled) { voice.speechmaticsEnabled = value }
         for field in VoiceSettings.Field.allCases {
@@ -398,6 +405,8 @@ extension Config: Codable {
         try container.encode(meetingUserNameAliases, forKey: AnyCodingKey(Key.meetingUserNameAliases))
         try container.encode(meetingNamingExplained, forKey: AnyCodingKey(Key.meetingNamingExplained))
         try container.encode(meetingSilenceStopSeconds, forKey: AnyCodingKey(Key.meetingSilenceStopSeconds))
+        try container.encode(meetingProjects, forKey: AnyCodingKey(Key.meetingProjects))
+        try container.encodeIfPresent(meetingDefaultProject, forKey: AnyCodingKey(Key.meetingDefaultProject))
         try container.encode(voice.localEnabled, forKey: AnyCodingKey(Key.voiceLocalEnabled))
         try container.encode(voice.speechmaticsEnabled, forKey: AnyCodingKey(Key.voiceSpeechmaticsEnabled))
         for field in VoiceSettings.Field.allCases {
