@@ -404,6 +404,11 @@ After Stage 15: both full suites and the app build are green; the live summary r
 
 None — plan matches design v13 exactly.
 
+## Deviations from plan
+
+- **Stage 6** — the private `InMemoryReader` moved out of `MCPServerTests.swift` into a shared `Tests/MWAgentAccessTests/InMemoryReader.swift` (with a `FiledMeetings.reader()` fixture) so the CLI suite reuses it rather than copying it.
+- **Stage 8** — two files outside the stage's *Touches*: `Sources/MWTestSupport/FakeSummarizer.swift` gains `waitForCalls(_:)`, the seam the in-flight tests need to know a request was sent; `MeetingControllerRegenerateTests.swift` updates one exact log-line assertion for the design's new content-free info line `filing: the reply has no filing block`. The plan's "no stage edits an existing controller test file" did not foresee that exact-log assertion.
+
 ## Execution schedule
 
 Batches run in order; a batch starts only when the previous one has fully landed. Stages inside a *parallel* batch are independent and may be built concurrently; a *serial* batch holds one stage. `/feature-implement` follows this table and demotes any batch it cannot verify to serial.
