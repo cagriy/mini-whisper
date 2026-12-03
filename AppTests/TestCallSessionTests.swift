@@ -115,6 +115,12 @@ private final class StubController: MeetingControlling {
     func thatsMe(key: String) async {}
     func suggestNames() async {}
     func scrubVoices(people: Set<UUID>?) async {}
+    func setProject(_ name: String?) async {}
+    func addTag(_ text: String) async {}
+    func removeTag(_ tag: String) async {}
+    func acceptProjectSuggestion() async {}
+    func dismissProjectSuggestion() async {}
+    func refile(from old: String, to new: String?) async {}
 }
 
 /// Collects log messages; AppTests cannot reach `MWTestSupport`'s capturing sink.

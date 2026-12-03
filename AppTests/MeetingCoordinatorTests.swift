@@ -33,6 +33,7 @@ struct MeetingCoordinatorTests {
     @MainActor
     private final class StubController: MeetingControlling {
         struct OpenFailed: Error {}
+        struct StartFailed: Error {}
 
         let events: AsyncStream<MeetingEvent>
         private let continuation: AsyncStream<MeetingEvent>.Continuation
@@ -55,6 +56,7 @@ struct MeetingCoordinatorTests {
         /// A stop that summarises starts the naming Stop pass first, as `MeetingController.stop` does.
         var namingOnStop = false
         var failsToOpen = false
+        var failsToStart = false
         /// The page's stopped-state requests, in arrival order.
         let requests: AsyncStream<String>
         private let request: AsyncStream<String>.Continuation
@@ -71,6 +73,7 @@ struct MeetingCoordinatorTests {
         func start(mode: MeetingMode, title: String, engine: MeetingEngine?, test: TestCallTag?) async throws {
             starts.append((mode, title, engine, test))
             await startGate?.wait()
+            if failsToStart { throw StartFailed() }
             state = .recording
             meeting = Meeting(title: title, startedAt: MeetingCoordinatorTests.now, mode: mode,
                               engine: engine ?? .speechmaticsStandard, userName: "Alex", test: test)
@@ -135,6 +138,19 @@ struct MeetingCoordinatorTests {
         func suggestNames() async { request.yield("suggest names") }
         var scrubs: [Set<UUID>?] = []
         func scrubVoices(people: Set<UUID>?) async { scrubs.append(people) }
+        /// Every `setProject`, in order.
+        var projectsSet: [String?] = []
+        var refiles: [(from: String, to: String?)] = []
+        func setProject(_ name: String?) async {
+            projectsSet.append(name)
+            request.yield("project \(name ?? "none")")
+        }
+
+        func addTag(_ text: String) async { request.yield("add tag \(text)") }
+        func removeTag(_ tag: String) async { request.yield("remove tag \(tag)") }
+        func acceptProjectSuggestion() async { request.yield("accept project") }
+        func dismissProjectSuggestion() async { request.yield("dismiss project") }
+        func refile(from old: String, to new: String?) async { refiles.append((old, new)) }
     }
 
     /// Records the prompt's calls and yields each on `calls`: `.silence` does not call `changed()`.
@@ -1425,5 +1441,103 @@ struct MeetingCoordinatorTests {
 
         await harness.until { harness.changeCount > before }
         #expect(harness.changeCount == before + 1)
+    }
+
+    // MARK: - Filing
+
+    @Test func startSetsTheChoosersProjectOnTheMeeting() async {
+        let harness = Harness()
+        await harness.coordinator.toggle()
+        harness.models[0].chooseProject("Atlas")
+
+        await harness.coordinator.start()
+
+        #expect(harness.controllers[0].projectsSet == ["Atlas"])
+    }
+
+    @Test func startWithoutAChooserProjectSetsNone() async {
+        let harness = Harness()
+        let controller = await harness.recording()
+
+        #expect(controller.projectsSet.isEmpty)
+    }
+
+    @Test func cancelAFailedStartAndATestCallSetNoProject() async {
+        let cancelled = Harness()
+        await cancelled.coordinator.toggle()
+        cancelled.models[0].chooseProject("Atlas")
+        cancelled.actions[0].cancel()
+        #expect(cancelled.controllers[0].projectsSet.isEmpty)
+
+        let failing = Harness()
+        await failing.coordinator.toggle()
+        failing.controllers[0].failsToStart = true
+        failing.models[0].chooseProject("Atlas")
+        await failing.coordinator.start()
+        #expect(failing.controllers[0].starts.count == 1)
+        #expect(failing.controllers[0].projectsSet.isEmpty)
+
+        let testing = Harness()
+        await testing.coordinator.toggle()
+        testing.models[0].chooseProject("Atlas")
+        await testing.coordinator.startTestCall(Self.setup())
+        #expect(testing.controllers[0].starts.count == 1)
+        #expect(testing.controllers[0].projectsSet.isEmpty)
+    }
+
+    @Test func filingActionsReachTheController() async {
+        let harness = Harness()
+        let controller = await harness.stopped()
+        let actions = harness.actions[0]
+
+        actions.setProject("Northwind")
+        actions.setProject(nil)
+        actions.addTag("pricing")
+        actions.removeTag("budget")
+        actions.acceptProject()
+        actions.dismissProject()
+
+        var requests: [String] = []
+        for await request in controller.requests {
+            requests.append(request)
+            if requests.count == 6 { break }
+        }
+        #expect(Set(requests) == [
+            "project Northwind", "project none", "add tag pricing", "remove tag budget", "accept project",
+            "dismiss project",
+        ])
+    }
+
+    @Test func refileReachesEverySessionHoldingAMeetingAndReturnsTheirIds() async throws {
+        let harness = Harness()
+        let recording = try #require(await harness.recording().meeting?.id)
+        harness.coordinator.pageLeft()
+        let finishing = UUID()
+        let controller = try await harness.open(finishing)
+        let model = harness.models[1]
+        controller.send(.summary(.writing))
+        await harness.until { model.summary == .writing }
+        let opened = UUID()
+        try await harness.open(opened)
+
+        let ids = await harness.coordinator.refile(from: "Northwind", to: "Northwind rollout")
+
+        #expect(ids == [recording, finishing, opened])
+        #expect(harness.controllers.map { $0.refiles.map(\.from) } == [["Northwind"], ["Northwind"], ["Northwind"]])
+        #expect(harness.controllers.allSatisfy { $0.refiles.last?.to == "Northwind rollout" })
+        #expect(await harness.coordinator.refile(from: "Northwind rollout", to: nil) == ids)
+        #expect(harness.controllers.allSatisfy { $0.refiles.last.map { $0.to == nil } == true })
+    }
+
+    @Test func aFilingEventNotifiesTheListAndSearch() async {
+        let harness = Harness()
+        let controller = await harness.stopped()
+        let before = harness.changeCount
+
+        controller.send(.filing(MeetingFiling(project: "Northwind")))
+
+        await harness.until { harness.changeCount > before }
+        #expect(harness.changeCount == before + 1)
+        #expect(harness.models[0].filing?.project == "Northwind")
     }
 }

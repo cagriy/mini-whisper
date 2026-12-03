@@ -1295,4 +1295,195 @@ import Testing
 
         #expect(model.filing == filing)
     }
+
+    private static let projects = ["Website refresh", "hiring 2027", "Northwind rollout"]
+
+    private func filingChooser(projects: [String] = projects, default name: String? = nil) -> MeetingWindowModel.Chooser {
+        var config = Config()
+        for project in projects { config.addProject(name: project, hint: "") }
+        config.meetingDefaultProject = name
+        return MeetingWindowModel.Chooser(
+            config: config, platform: Self.current, accountName: "Alex", hasKey: { $0 == .speechmatics }
+        )
+    }
+
+    /// A model over `projects` and `tags` in use; stopped with `filing` unless `filing` is nil.
+    private func filed(
+        _ filing: MeetingFiling? = nil, projects: [String] = projects, tags: [TagUse] = [], state: MeetingState = .stopped
+    ) -> MeetingWindowModel {
+        let model = MeetingWindowModel(
+            chooser: filingChooser(projects: projects), timeZone: Self.utc, clock: ManualClock(),
+            projects: { projects.map { MeetingProject(name: $0) } }, tagsInUse: { tags }
+        )
+        model.show(Self.meeting(ended: state == .stopped))
+        model.apply(.state(state))
+        if let filing { model.apply(.filing(filing)) }
+        return model
+    }
+
+    private typealias Item = MeetingWindowModel.ProjectPillState.Item
+
+    private static func menu(checked: String? = nil, noProject: Bool = false, extra: String? = nil) -> [Item] {
+        var names = projects + (extra.map { [$0] } ?? [])
+        names.sort { $0.caseInsensitiveCompare($1) == .orderedAscending }
+        return names.map { Item(choice: .project($0), title: $0, checked: $0 == checked) } + [
+            Item(choice: .none, title: "No project", checked: noProject, separated: true),
+            Item(choice: .new, title: "New project…"),
+        ]
+    }
+
+    @Test func anAssignedProjectSetsThePillAndIsChecked() throws {
+        let model = filed(MeetingFiling(project: "Northwind rollout"))
+
+        let pill = try #require(model.projectPill)
+        #expect(pill.title == "Northwind rollout")
+        #expect(pill.isSet)
+        #expect(pill.items == Self.menu(checked: "Northwind rollout"))
+        #expect(pill.items.map(\.title) == ["hiring 2027", "Northwind rollout", "Website refresh", "No project", "New project…"])
+    }
+
+    @Test func noProjectIsEmptyAndCheckedOnlyAfterAHandClear() throws {
+        let unfiled = try #require(filed().projectPill)
+        #expect(unfiled.title == "No project")
+        #expect(unfiled.isSet == false)
+        #expect(unfiled.items == Self.menu())
+
+        var cleared = MeetingFiling(project: "Northwind rollout")
+        cleared.clearProject()
+        let pill = try #require(filed(cleared).projectPill)
+        #expect(pill.title == "No project")
+        #expect(pill.items == Self.menu(noProject: true))
+    }
+
+    @Test func aProjectNoLongerConfiguredIsListedCheckedAboveTheDivider() throws {
+        let pill = try #require(filed(MeetingFiling(project: "Atlas migration")).projectPill)
+
+        #expect(pill.title == "Atlas migration")
+        #expect(pill.items == Self.menu(checked: "Atlas migration", extra: "Atlas migration"))
+    }
+
+    @Test func theLivePillFollowsTheFiling() throws {
+        let model = filed(MeetingFiling(project: "hiring 2027"), state: .recording)
+
+        #expect(try #require(model.projectPill).title == "hiring 2027")
+        #expect(model.showsFilingRow == false)
+        #expect(model.canAddTag == false)
+    }
+
+    @Test func tagChipsAndTheAddChipUntilTwelve() {
+        var filing = MeetingFiling()
+        for index in 1...11 { filing.addTag("tag \(index)") }
+        let model = filed(filing)
+        #expect(model.showsFilingRow)
+        #expect(model.tags.count == 11)
+        #expect(model.tags.first == "tag 1")
+        #expect(model.canAddTag)
+
+        filing.addTag("tag 12")
+        model.apply(.filing(filing))
+        #expect(model.tags.count == 12)
+        #expect(model.canAddTag == false)
+    }
+
+    @Test func theSuggestionLineStaysUntilAcceptedOrDismissed() {
+        var filing = MeetingFiling(suggestedProject: "Atlas migration")
+        let model = filed(filing)
+        #expect(model.projectSuggestion == "Atlas migration")
+
+        filing.acceptSuggestion()
+        model.apply(.filing(filing))
+        #expect(model.projectSuggestion == nil)
+
+        var dismissed = MeetingFiling(suggestedProject: "Atlas migration")
+        dismissed.dismissSuggestion()
+        model.apply(.filing(dismissed))
+        #expect(model.projectSuggestion == nil)
+    }
+
+    @Test func tagSuggestionsListUpToSixTagsInUseThenAdd() {
+        let uses = [
+            TagUse(tag: "budget", count: 7), TagUse(tag: "pricing", count: 5), TagUse(tag: "q1 budget", count: 2),
+            TagUse(tag: "budget review", count: 1),
+        ]
+        let model = filed(MeetingFiling(tags: ["budget review"]), tags: uses)
+
+        #expect(model.tagSuggestions(for: "Bud") == [
+            .init(value: "budget", title: "budget", detail: "7 meetings"),
+            .init(value: "q1 budget", title: "q1 budget", detail: "2 meetings"),
+            .init(value: "bud", title: "Add “bud”"),
+        ])
+        // A tag in use is offered once; one the meeting carries is not offered.
+        #expect(model.tagSuggestions(for: "budget").map(\.title) == ["budget", "q1 budget"])
+        #expect(model.tagSuggestions(for: "budget review").isEmpty)
+
+        let many = (1...9).map { TagUse(tag: "topic \($0)", count: 10 - $0) }
+        let six = filed(tags: many).tagSuggestions(for: "")
+        #expect(six.map(\.value) == (1...6).map { "topic \($0)" })
+        #expect(filed(tags: [TagUse(tag: "hiring", count: 1)]).tagSuggestions(for: "hir").first?.detail == "1 meeting")
+    }
+
+    @Test func textTagTextRefusesShowsTheHint() {
+        let model = filed()
+
+        #expect(model.tagHint(for: "far too many words here") == "One to three words, up to 30 characters")
+        #expect(model.tagSuggestions(for: "far too many words here").isEmpty)
+        #expect(model.tagHint(for: "pricing") == nil)
+        #expect(model.tagHint(for: "  ") == nil)
+    }
+
+    @Test func newProjectOffersCreateWithTheCleanedName() {
+        let model = filed()
+
+        #expect(model.newProjectRow(for: "  Atlas ") == .init(value: "Atlas", title: "Create “Atlas”"))
+        #expect(model.newProjectRow(for: " ") == nil)
+    }
+
+    @Test func aTestCallHasNoFilingControls() {
+        let model = model()
+        model.show(Self.testMeeting())
+        model.apply(.state(.stopped))
+        model.apply(.filing(MeetingFiling(suggestedProject: "Atlas", tags: ["pricing"])))
+
+        #expect(model.projectPill == nil)
+        #expect(model.showsFilingRow == false)
+        #expect(model.tags.isEmpty)
+        #expect(model.projectSuggestion == nil)
+        #expect(model.canAddTag == false)
+    }
+
+    @Test func theChooserPreselectsAListedDefaultAndSaysSo() throws {
+        let chooser = filingChooser(default: "northwind ROLLOUT")
+        #expect(chooser.defaultProject == "Northwind rollout")
+        let model = MeetingWindowModel(
+            chooser: chooser, projects: { Self.projects.map { MeetingProject(name: $0) } }
+        )
+
+        #expect(model.chooserProject == "Northwind rollout")
+        #expect(model.chooserProjectNote == "Your default. Clear it and the summary chooses.")
+        let pill = try #require(model.projectPill)
+        #expect(pill.title == "Northwind rollout")
+        #expect(pill.items == Self.menu(checked: "Northwind rollout"))
+
+        model.chooseProject("website REFRESH")
+        #expect(model.chooserProject == "Website refresh")
+        #expect(model.chooserProjectNote == nil)
+
+        // No project here is no choice: the summary chooses, and nothing is checked.
+        model.chooseProject(nil)
+        #expect(model.chooserProject == nil)
+        #expect(try #require(model.projectPill).items == Self.menu())
+    }
+
+    @Test func theChooserHoldsANewNameAndIgnoresAnUnlistedDefault() throws {
+        #expect(filingChooser(default: "Atlas").defaultProject == nil)
+        let model = MeetingWindowModel(
+            chooser: filingChooser(default: "Atlas"), projects: { Self.projects.map { MeetingProject(name: $0) } }
+        )
+        #expect(model.chooserProject == nil)
+        #expect(model.chooserProjectNote == nil)
+
+        model.chooseProject("  Atlas  ")
+        #expect(model.chooserProject == "Atlas")
+        #expect(try #require(model.projectPill).items == Self.menu(checked: "Atlas", extra: "Atlas"))
+    }
 }

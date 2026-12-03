@@ -30,6 +30,8 @@ final class MeetingWindowModel {
         let userName: String
         /// The engines with a key, for the test-call setup page.
         let keyedEngines: Set<MeetingEngine>
+        /// The default project in its listed spelling; nil when none is set or it is no longer listed.
+        let defaultProject: String?
 
         /// `accountName` stands in for a blank `meeting_user_name`, as in `MeetingController`.
         init(config: Config, platform: PlatformInfo, accountName: String, hasKey: (KeyAccount) -> Bool) {
@@ -41,6 +43,9 @@ final class MeetingWindowModel {
             userName = config.meetingUserName.flatMap {
                 $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0
             } ?? accountName
+            defaultProject = config.meetingDefaultProject.flatMap { name in
+                config.meetingProjects.first { ProjectName.same($0.name, name) }?.name
+            }
         }
 
         var priceLabel: String? {
@@ -231,6 +236,36 @@ final class MeetingWindowModel {
         }
     }
 
+    /// The project control: its title, look and menu (design §5 UI: meeting pages).
+    struct ProjectPillState: Equatable {
+        enum Choice: Equatable {
+            case project(String)
+            /// No project: a hand clear on a meeting, no choice in the chooser.
+            case none
+            /// New project…, which opens a field.
+            case new
+        }
+
+        struct Item: Equatable {
+            let choice: Choice
+            let title: String
+            var checked = false
+            var separated = false
+        }
+
+        let title: String
+        /// Set when a project is assigned, Empty otherwise (decision 94).
+        let isSet: Bool
+        let items: [Item]
+    }
+
+    /// One row of an entry popover: what it adds, as shown, with a quiet count.
+    struct EntryRow: Equatable {
+        let value: String
+        let title: String
+        var detail: String?
+    }
+
     /// R13: one entry of *Move this segment to*.
     struct ReassignChoice: Equatable, Identifiable {
         let id: Int
@@ -293,6 +328,8 @@ final class MeetingWindowModel {
     private(set) var summary: SummaryState?
     /// The meeting's project and tags; nil until a filed meeting opens or a summary files it.
     private(set) var filing: MeetingFiling?
+    /// The chooser's project, created if new and set on the meeting at Start (R7).
+    private(set) var chooserProject: String?
     /// The summary on screen, parsed once per summary event.
     private var document: SummaryDocument?
     private(set) var errorMessage: String?
@@ -334,6 +371,10 @@ final class MeetingWindowModel {
     @ObservationIgnored private let loadRuns: @MainActor (TestCallTag) async -> [TestRunHistory.Run]
     /// Whether an engine's voice route switch is on, read from the current config each time.
     @ObservationIgnored private let voiceRouteEnabled: @MainActor (MeetingEngine) -> Bool
+    @ObservationIgnored private let projects: @MainActor () -> [MeetingProject]
+    @ObservationIgnored private let tagsInUse: @MainActor () -> [TagUse]
+    /// Read once per + Tag entry rather than per keystroke; a filing change clears it.
+    @ObservationIgnored private var cachedTagsInUse: [TagUse]?
     /// As last shown; the summary's "partial" note needs it.
     @ObservationIgnored private var meeting: Meeting?
     /// Whether the ready summary read a truncated transcript (*Planning decisions taken* #26).
@@ -358,7 +399,11 @@ final class MeetingWindowModel {
         clock: any MWSupport.Clock = SystemClock(),
         voiceRouteEnabled: @escaping @MainActor (MeetingEngine) -> Bool = { _ in false },
         /// Earlier runs of a test call's scenario revision, newest first.
-        loadRuns: @escaping @MainActor (TestCallTag) async -> [TestRunHistory.Run] = { _ in [] }
+        loadRuns: @escaping @MainActor (TestCallTag) async -> [TestRunHistory.Run] = { _ in [] },
+        /// The configured projects, read each time the project menu is built.
+        projects: @escaping @MainActor () -> [MeetingProject] = { [] },
+        /// The tags in use, most used first, read each time the tag field changes.
+        tagsInUse: @escaping @MainActor () -> [TagUse] = { [] }
     ) {
         self.chooser = chooser
         setup = TestCallSetupModel(keyedEngines: chooser.keyedEngines, defaultEngine: chooser.engine)
@@ -367,7 +412,10 @@ final class MeetingWindowModel {
         self.clock = clock
         self.loadRuns = loadRuns
         self.voiceRouteEnabled = voiceRouteEnabled
+        self.projects = projects
+        self.tagsInUse = tagsInUse
         mode = chooser.defaultMode
+        chooserProject = chooser.defaultProject
     }
 
     // MARK: - Outputs
@@ -546,6 +594,89 @@ final class MeetingWindowModel {
             guard !Task.isCancelled else { return }
             self?.justCopied = false
         }
+    }
+
+    // MARK: - Filing
+
+    static let tagHintText = "One to three words, up to 30 characters"
+    static let defaultProjectNote = "Your default. Clear it and the summary chooses."
+    private static let shownTagSuggestions = 6
+
+    /// Before Start the pill holds the chooser's choice; after it, the meeting's.
+    private var isChoosing: Bool { state == .idle || state == .starting }
+
+    /// Nil on a test call (R17). The menu lists the configured projects by name, and the current
+    /// project among them even when it is no longer configured, so it can be changed.
+    var projectPill: ProjectPillState? {
+        guard !isTest else { return nil }
+        let current = isChoosing ? chooserProject : filing?.project
+        // R6: No project is a choice only once the user cleared a started meeting's project.
+        let clearedByHand = !isChoosing && current == nil && filing?.projectByUser == true
+        var names = projects().map(\.name)
+        if let current, !names.contains(where: { ProjectName.same($0, current) }) { names.append(current) }
+        names.sort { $0.caseInsensitiveCompare($1) == .orderedAscending }
+        let items = names.map { name in
+            ProjectPillState.Item(
+                choice: .project(name), title: name, checked: current.map { ProjectName.same($0, name) } ?? false
+            )
+        } + [
+            ProjectPillState.Item(choice: .none, title: "No project", checked: clearedByHand, separated: true),
+            ProjectPillState.Item(choice: .new, title: "New project…"),
+        ]
+        return ProjectPillState(title: current ?? "No project", isSet: current != nil, items: items)
+    }
+
+    /// The finished page's project, tags and suggestion (R8).
+    var showsFilingRow: Bool { state == .stopped && !isTest }
+
+    var tags: [String] { isTest ? [] : filing?.tags ?? [] }
+
+    /// The + Tag chip, hidden at 12 tags.
+    var canAddTag: Bool { showsFilingRow && tags.count < MeetingFiling.maximumTags }
+
+    var projectSuggestion: String? { showsFilingRow ? filing?.suggestedProject : nil }
+
+    var chooserProjectNote: String? {
+        guard let chosen = chooserProject, let defaultProject = chooser.defaultProject,
+              ProjectName.same(chosen, defaultProject)
+        else { return nil }
+        return Self.defaultProjectNote
+    }
+
+    /// + Tag's rows: up to six tags in use containing the draft that the meeting does not carry,
+    /// with their meeting counts, then Add for a new tag.
+    func tagSuggestions(for draft: String) -> [EntryRow] {
+        let query = draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let carried = Set(tags)
+        let uses = cachedTagsInUse ?? tagsInUse()
+        cachedTagsInUse = uses
+        var rows = uses
+            .filter { !carried.contains($0.tag) && (query.isEmpty || $0.tag.contains(query)) }
+            .prefix(Self.shownTagSuggestions)
+            .map { EntryRow(value: $0.tag, title: $0.tag, detail: $0.count == 1 ? "1 meeting" : "\($0.count) meetings") }
+        if let tag = TagText.sanitised(draft), !carried.contains(tag), !rows.contains(where: { $0.value == tag }) {
+            rows.append(EntryRow(value: tag, title: "Add “\(tag)”"))
+        }
+        return rows
+    }
+
+    /// Why the draft cannot be added; nil while it is blank or valid.
+    func tagHint(for draft: String) -> String? {
+        guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, TagText.sanitised(draft) == nil
+        else { return nil }
+        return Self.tagHintText
+    }
+
+    /// New project…'s one row; typing a configured name assigns that project.
+    func newProjectRow(for draft: String) -> EntryRow? {
+        ProjectName.sanitised(draft).map { EntryRow(value: $0, title: "Create “\($0)”") }
+    }
+
+    /// The chooser's choice in its configured spelling, or a new name to create at Start; nil is
+    /// no choice, and the summary chooses.
+    func chooseProject(_ name: String?) {
+        guard let name = name.flatMap(ProjectName.sanitised) else { return chooserProject = nil }
+        chooserProject = projects().first { ProjectName.same($0.name, name) }?.name ?? name
     }
 
     /// R13: edit and reassign after Stop only.
@@ -842,6 +973,7 @@ final class MeetingWindowModel {
             namesRequested = false
         case .filing(let filing):
             self.filing = filing
+            cachedTagsInUse = nil
         }
     }
 

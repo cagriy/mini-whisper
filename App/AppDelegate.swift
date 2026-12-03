@@ -423,7 +423,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 readRecord: { try store.readTestCall($0) }
             ),
             voiceRouteEnabled: { [weak self] engine in self?.config.voice.isEnabled(engine.voiceRoute) ?? false },
-            hasKey: hasKey
+            hasKey: hasKey,
+            projects: { [weak self] in self?.config.meetingProjects ?? [] },
+            tagsInUse: { FilingVocabulary.tags(in: (try? store.index()) ?? [], limit: .max) }
         ))
     }
 

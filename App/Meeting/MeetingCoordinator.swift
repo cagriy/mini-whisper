@@ -35,6 +35,12 @@ protocol MeetingControlling: AnyObject {
     func thatsMe(key: String) async
     func suggestNames() async
     func scrubVoices(people: Set<UUID>?) async
+    func setProject(_ name: String?) async
+    func addTag(_ text: String) async
+    func removeTag(_ tag: String) async
+    func acceptProjectSuggestion() async
+    func dismissProjectSuggestion() async
+    func refile(from old: String, to new: String?) async
 }
 
 extension MeetingController: MeetingControlling {}
@@ -69,6 +75,13 @@ struct MeetingActions {
     var thatsMe: @MainActor (_ key: String) -> Void = { _ in }
     /// The stopped Transcript tab's Suggest names.
     var suggestNames: @MainActor () -> Void = {}
+    /// The project pill's choice; nil clears it.
+    var setProject: @MainActor (_ name: String?) -> Void = { _ in }
+    var addTag: @MainActor (_ text: String) -> Void = { _ in }
+    var removeTag: @MainActor (_ tag: String) -> Void = { _ in }
+    /// The suggestion line's Add project.
+    var acceptProject: @MainActor () -> Void = {}
+    var dismissProject: @MainActor () -> Void = {}
 }
 
 /// Meeting mode's entry points (design §5.5): the hotkey and menu open a chooser, Start runs a
@@ -103,6 +116,10 @@ final class MeetingCoordinator {
         var voiceRouteEnabled: @MainActor (MeetingEngine) -> Bool = { _ in false }
         /// Whether the Keychain holds a key for the account.
         var hasKey: @MainActor (KeyAccount) -> Bool = { _ in false }
+        /// The configured projects, for each meeting's project menu.
+        var projects: @MainActor () -> [MeetingProject] = { [] }
+        /// The tags stored meetings carry, most used first, for + Tag.
+        var tagsInUse: @MainActor () -> [TagUse] = { [] }
     }
 
     @MainActor
@@ -213,13 +230,16 @@ final class MeetingCoordinator {
         let index = deps.testCalls.index
         let read = deps.testCalls.readRecord
         return MeetingWindowModel(
-            chooser: deps.chooser(), now: deps.now, clock: deps.clock, voiceRouteEnabled: deps.voiceRouteEnabled
-        ) { tag in
-            await Task.detached {
-                guard let entries = try? index() else { return [] }
-                return TestRunHistory.runs(of: tag, in: entries, load: read)
-            }.value
-        }
+            chooser: deps.chooser(), now: deps.now, clock: deps.clock, voiceRouteEnabled: deps.voiceRouteEnabled,
+            loadRuns: { tag in
+                await Task.detached {
+                    guard let entries = try? index() else { return [] }
+                    return TestRunHistory.runs(of: tag, in: entries, load: read)
+                }.value
+            },
+            projects: deps.projects,
+            tagsInUse: deps.tagsInUse
+        )
     }
 
     /// The list's or the results' *Open*: a session already holding the meeting, or a new one
@@ -261,7 +281,7 @@ final class MeetingCoordinator {
     /// ids, which the scrub of the stored meetings skips.
     func scrubVoices(people: Set<UUID>?) async -> Set<UUID> {
         var held = Set<UUID>()
-        for session in [current, opened].compactMap({ $0 }) + finishing {
+        for session in sessions {
             guard let id = session.controller.meeting?.id else { continue }
             held.insert(id)
             await session.controller.scrubVoices(people: people)
@@ -269,8 +289,26 @@ final class MeetingCoordinator {
         return held
     }
 
+    /// A project renamed or deleted in Settings (design §5 Control flow, Rename step 1): every
+    /// session holding a meeting refiles it through its controller, whose next save would
+    /// otherwise put the old name back. Returns those meetings' ids, which the store's sweep skips.
+    func refile(from old: String, to new: String?) async -> Set<UUID> {
+        var held = Set<UUID>()
+        for session in sessions {
+            guard let id = session.controller.meeting?.id else { continue }
+            held.insert(id)
+            await session.controller.refile(from: old, to: new)
+        }
+        return held
+    }
+
     private func session(holding id: UUID) -> Session? {
-        ([current, opened].compactMap { $0 } + finishing).first { $0.controller.meeting?.id == id }
+        sessions.first { $0.controller.meeting?.id == id }
+    }
+
+    /// Current, opened and finishing: every session that may hold a meeting.
+    private var sessions: [Session] {
+        [current, opened].compactMap { $0 } + finishing
     }
 
     /// *Show Meeting…* and the recording pill.
@@ -300,7 +338,11 @@ final class MeetingCoordinator {
     func start() async {
         guard let session = current, session.model.canStart else { return }
         let title = MeetingTitle.default(app: session.frontApp, date: deps.now())
-        await begin(session) { try await $0.start(mode: session.model.mode, title: title, engine: nil, test: nil) }
+        let started = await begin(session) {
+            try await $0.start(mode: session.model.mode, title: title, engine: nil, test: nil)
+        }
+        // R7: a new name is created only now that the meeting has started.
+        if started, let project = session.model.chooserProject { await session.controller.setProject(project) }
     }
 
     /// The setup page's Start Test Call (design §5.5 steps 2–3): a remote meeting on the chosen
@@ -487,26 +529,38 @@ final class MeetingCoordinator {
                 guard let controller = session?.controller else { return }
                 Task { await controller.regenerateSummary() }
             },
-            acceptSuggestion: Self.matchAction(of: session) { await $0.acceptSuggestion(key: $1) },
-            dismissSuggestion: Self.matchAction(of: session) { await $0.dismissSuggestion(key: $1) },
-            rejectMatch: Self.matchAction(of: session) { await $0.rejectMatch(key: $1) },
-            thatsMe: Self.matchAction(of: session) { await $0.thatsMe(key: $1) },
+            acceptSuggestion: Self.action(of: session) { await $0.acceptSuggestion(key: $1) },
+            dismissSuggestion: Self.action(of: session) { await $0.dismissSuggestion(key: $1) },
+            rejectMatch: Self.action(of: session) { await $0.rejectMatch(key: $1) },
+            thatsMe: Self.action(of: session) { await $0.thatsMe(key: $1) },
             suggestNames: { [weak session] in
                 guard let session else { return }
                 session.model.suggestNamesRequested()
                 let controller = session.controller
                 Task { await controller.suggestNames() }
+            },
+            setProject: Self.action(of: session) { await $0.setProject($1) },
+            addTag: Self.action(of: session) { await $0.addTag($1) },
+            removeTag: Self.action(of: session) { await $0.removeTag($1) },
+            acceptProject: { [weak session] in
+                guard let controller = session?.controller else { return }
+                Task { await controller.acceptProjectSuggestion() }
+            },
+            dismissProject: { [weak session] in
+                guard let controller = session?.controller else { return }
+                Task { await controller.dismissProjectSuggestion() }
             }
         )
     }
 
-    /// A transcript action on a provider key's match, for the session's controller while it lives.
-    private static func matchAction(
-        of session: Session, _ call: @escaping @MainActor (any MeetingControlling, String) async -> Void
-    ) -> @MainActor (String) -> Void {
-        { [weak session] key in
+    /// A page action with one argument (a match's provider key, a project, a tag), for the
+    /// session's controller while it lives.
+    private static func action<Value>(
+        of session: Session, _ call: @escaping @MainActor (any MeetingControlling, Value) async -> Void
+    ) -> @MainActor (Value) -> Void {
+        { [weak session] value in
             guard let controller = session?.controller else { return }
-            Task { await call(controller, key) }
+            Task { await call(controller, value) }
         }
     }
 
@@ -532,6 +586,9 @@ final class MeetingCoordinator {
                 case .summary, .naming(.finished):
                     self?.settle(session)
                     // The list and the usage totals take the summary's or the naming cost.
+                    self?.deps.changed()
+                case .filing:
+                    // A hand edit reaches the list's filter and Search at once.
                     self?.deps.changed()
                 case .silence(let prompt):
                     self?.silence(prompt, of: session)
