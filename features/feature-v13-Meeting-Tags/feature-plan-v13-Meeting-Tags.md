@@ -408,6 +408,9 @@ None — plan matches design v13 exactly.
 
 - **Stage 6** — the private `InMemoryReader` moved out of `MCPServerTests.swift` into a shared `Tests/MWAgentAccessTests/InMemoryReader.swift` (with a `FiledMeetings.reader()` fixture) so the CLI suite reuses it rather than copying it.
 - **Stage 8** — two files outside the stage's *Touches*: `Sources/MWTestSupport/FakeSummarizer.swift` gains `waitForCalls(_:)`, the seam the in-flight tests need to know a request was sent; `MeetingControllerRegenerateTests.swift` updates one exact log-line assertion for the design's new content-free info line `filing: the reply has no filing block`. The plan's "no stage edits an existing controller test file" did not foresee that exact-log assertion.
+- **Stage 10** — `MeetingWindowModel` caches the tags in use from the first + Tag keystroke until the next `.filing` event, so typing does not reread the index (the plan's "one index pass per popover"). The + Tag rows leave out tags the meeting already carries, which would add nothing. The coordinator's three loops over held sessions share one `sessions` property, and the match and filing actions one generic `action(of:)` helper.
+- **Stage 11** — `App/Design/StatusLine.swift`, outside the stage's *Touches*, gains `init(_ text: Text, …)` so the suggestion line can set the suggested name semibold, as the mockup does.
+- **Stage 12** — two files outside the stage's *Touches*: `App/Design/DSDialog.swift` gains `confirmTint` for the design's Delete in `color.recording` (an outlined pill with a red label; no destructive variant existed), and `App/Main/MainView.swift` presents the delete dialog, where every Settings dialog is presented. `ProjectRefiler` calls the change hook also after a failed store sweep, since the meetings refiled before the failure changed; it still stops before the config. A single meeting reads "1 meeting becomes unassigned. Its tags stay." and "Couldn't update 1 meeting."
 
 ## Execution schedule
 
