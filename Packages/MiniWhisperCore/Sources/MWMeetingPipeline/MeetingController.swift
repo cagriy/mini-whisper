@@ -23,6 +23,8 @@ public final class MeetingController {
     private static let silenceHintAfter = 60.0
     /// −60 dBFS.
     private static let audibleSystemPeak: Float = 0.001
+    /// The tags in use a summary request carries, most used first (R3).
+    private static let vocabularyLimit = 150
 
     public nonisolated let events: AsyncStream<MeetingEvent>
     public private(set) var state: MeetingState = .idle
@@ -1136,6 +1138,7 @@ public final class MeetingController {
         segments.forEach { emit(.segmentAdded($0)) }
         notes.forEach { emit(.note($0)) }
         if let summary = loaded.meeting.summary { emit(.summary(.ready(summary))) }
+        if let filing = loaded.meeting.filing { emit(.filing(filing)) }
         if let tag = loaded.meeting.test { emit(.testScore(storedScore(id, tag: tag))) }
         setState(.stopped)
     }
@@ -1173,8 +1176,8 @@ public final class MeetingController {
         defer { summarising = false }
         emit(.summary(.writing))
         switch await requestSummary(of: meeting) {
-        case .ready(let summary, let subject, let wait):
-            await adopt(summary, subject: subject, wait: wait)
+        case .ready(let summary, let subject, let filing, let wait):
+            await adopt(summary, subject: subject, filing: filing, wait: wait)
             emit(.summary(.ready(summary)))
         case .failed(let reason):
             emit(.summary(.failed(reason)))
@@ -1193,9 +1196,9 @@ public final class MeetingController {
         log.info("summary regenerate started")
         emit(.summary(.rewriting(current)))
         switch await requestSummary(of: meeting) {
-        case .ready(let summary, let subject, let wait):
+        case .ready(let summary, let subject, let filing, let wait):
             self.meeting?.billing.replacedSummaryCostUSD += current.costUSD
-            await adopt(summary, subject: subject, wait: wait)
+            await adopt(summary, subject: subject, filing: filing, wait: wait)
             log.info("summary regenerate: ready")
             emit(.summary(.ready(summary)))
         case .failed(let reason):
@@ -1206,8 +1209,9 @@ public final class MeetingController {
     }
 
     private enum SummaryAttempt {
+        /// `filing`: the request's filing and the reply's block; nil for a test call.
         /// `wait`: seconds on `deps.clock` from the request to its answer.
-        case ready(Summary, subject: String?, wait: Double)
+        case ready(Summary, subject: String?, filing: (request: FilingRequest, reply: FilingReply?)?, wait: Double)
         /// Declined, or the request's error.
         case failed(String)
         case empty
@@ -1222,15 +1226,19 @@ public final class MeetingController {
     /// One summary request over the meeting as it stands; saves nothing.
     private func requestSummary(of meeting: Meeting) async -> SummaryAttempt {
         let sent = deps.clock.now
+        let config = await configStore.load()
         let summariser = Summariser(
             prompts: deps.prompts,
             client: deps.summarizer,
-            overrides: await configStore.load().pricingOverrides,
+            overrides: config.pricingOverrides,
             now: deps.now
         )
+        let request = filingRequest(for: meeting, config)
         do {
-            switch try await summariser.run(LoadedMeeting(meeting: meeting, segments: segments, notes: notes)) {
-            case .ready(let summary, let subject, _): return .ready(summary, subject: subject, wait: deps.clock.now - sent)
+            let loaded = LoadedMeeting(meeting: meeting, segments: segments, notes: notes)
+            switch try await summariser.run(loaded, filing: request) {
+            case .ready(let summary, let subject, let reply):
+                return .ready(summary, subject: subject, filing: request.map { ($0, reply) }, wait: deps.clock.now - sent)
             case .declined(let category): return .failed("Summary declined (\(category))")
             case .empty: return .empty
             }
@@ -1241,18 +1249,53 @@ public final class MeetingController {
         }
     }
 
+    /// Design §5 Control flow, Summary: no request for a test call (R17); no project list for a
+    /// project fixed by hand (R6); the 150 tags used most.
+    private func filingRequest(for meeting: Meeting, _ config: Config) -> FilingRequest? {
+        guard meeting.test == nil else { return nil }
+        var vocabulary: [String] = []
+        do {
+            vocabulary = FilingVocabulary.tags(in: try deps.store.index(), limit: Self.vocabularyLimit).map(\.tag)
+        } catch {
+            // No error text: a decoding error can quote the index, and the index holds tags.
+            log.warning("filing: the index is unreadable; no tags in use are sent")
+        }
+        let projects = meeting.filing?.projectByUser == true ? nil : config.meetingProjects
+        return FilingRequest(projects: projects, vocabulary: vocabulary)
+    }
+
     /// Stores the summary and how long it took, names the meeting after its subject where the title
-    /// is the app's, and bills its tokens.
-    private func adopt(_ summary: Summary, subject: String?, wait: Double) async {
+    /// is the app's, files it from the reply's block, and bills its tokens.
+    private func adopt(
+        _ summary: Summary, subject: String?, filing: (request: FilingRequest, reply: FilingReply?)?, wait: Double
+    ) async {
         meeting?.summary = summary
         let delay = meeting?.timing?.transcriptDelay
         meeting?.timing = MeetingTiming(transcriptDelay: delay, summaryWaitSeconds: wait)
         if let subject, meeting?.name(after: subject) == true, let title = meeting?.title { emit(.title(title)) }
+        if let filing { await adoptFiling(filing.reply, request: filing.request) }
         await saveMeeting()
         await addUsage(ProviderUsage(
             purpose: usagePurpose(.summary),
             inputTokens: summary.inputTokens, outputTokens: summary.outputTokens, costUSD: summary.costUSD
         ))
+    }
+
+    /// Without a block the filing stays as it is. The project is checked against the config as it
+    /// is now, so one renamed or deleted while the request ran is not stored (R2).
+    private func adoptFiling(_ reply: FilingReply?, request: FilingRequest) async {
+        guard let reply else { return log.info("filing: the reply has no filing block") }
+        let current = await configStore.load().meetingProjects
+        // Read after the suspension: a hand edit meanwhile is kept.
+        var filing = meeting?.filing ?? MeetingFiling()
+        let resolved = reply.resolved(for: request, current: current, declined: filing.declinedProjects)
+        filing.adopt(project: resolved.project, tags: resolved.tags, suggestion: resolved.suggestion)
+        meeting?.updateFiling(filing)
+        emit(.filing(filing))
+        log.info(
+            "filing: project \(filing.project == nil ? "none" : "set"), tags \(filing.tags.count), "
+                + "suggestion \(filing.suggestedProject == nil ? "no" : "yes")"
+        )
     }
 
     private func keep(_ current: Summary, _ reason: String) {

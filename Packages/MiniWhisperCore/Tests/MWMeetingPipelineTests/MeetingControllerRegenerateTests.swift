@@ -114,8 +114,10 @@ import MWUsage
         #expect(try harness.stored().meeting.billing.replacedSummaryCostUSD == old.costUSD + first.costUSD)
 
         #expect(sink.lines == [
-            "INFO meeting summary regenerate started", "INFO meeting summary regenerate: ready",
-            "INFO meeting summary regenerate started", "INFO meeting summary regenerate: ready",
+            "INFO meeting summary regenerate started", "INFO meeting filing: the reply has no filing block",
+            "INFO meeting summary regenerate: ready",
+            "INFO meeting summary regenerate started", "INFO meeting filing: the reply has no filing block",
+            "INFO meeting summary regenerate: ready",
         ])
         Self.expectNoSummaryText(in: sink, of: [old, first, last])
     }

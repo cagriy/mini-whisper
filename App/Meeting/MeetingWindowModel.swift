@@ -291,6 +291,8 @@ final class MeetingWindowModel {
     private(set) var cost: Double = 0
     private(set) var systemAudio: SystemAudioState?
     private(set) var summary: SummaryState?
+    /// The meeting's project and tags; nil until a filed meeting opens or a summary files it.
+    private(set) var filing: MeetingFiling?
     /// The summary on screen, parsed once per summary event.
     private var document: SummaryDocument?
     private(set) var errorMessage: String?
@@ -838,6 +840,8 @@ final class MeetingWindowModel {
             case .none, .failed: namingResult = namesRequested ? result : nil
             }
             namesRequested = false
+        case .filing(let filing):
+            self.filing = filing
         }
     }
 

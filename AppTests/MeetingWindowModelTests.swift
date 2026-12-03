@@ -1281,4 +1281,18 @@ import Testing
 
         #expect(model.costText == Pricing.dollars(0.3665 + 0.03106 + 0.0284))
     }
+
+    // MARK: - Filing
+
+    @Test func aFilingEventSetsTheMeetingsFiling() {
+        let model = model()
+        #expect(model.filing == nil)
+        var filing = MeetingFiling()
+        filing.setProject("Northwind")
+        filing.addTag("billing")
+
+        model.apply(.filing(filing))
+
+        #expect(model.filing == filing)
+    }
 }

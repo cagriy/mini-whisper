@@ -3,7 +3,8 @@ import MWTranscription
 
 /// Summaries without the network: returns a canned result (or throws) and records the
 /// system and user text it was given. `queue` answers the first calls, in order; `hold()`
-/// keeps every call in flight until `release()`.
+/// keeps every call in flight until `release()`; `waitForCalls(_:)` resolves once that many
+/// calls were made.
 public final class FakeSummarizer: Summarizing, @unchecked Sendable {
     public struct Call: Sendable, Equatable {
         public let system: String
@@ -17,6 +18,7 @@ public final class FakeSummarizer: Summarizing, @unchecked Sendable {
     private var queue: [SummaryResult]
     private var held = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var callWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     public init(
         result: SummaryResult = SummaryResult(text: ""), failure: (any Error)? = nil, queue: [SummaryResult] = []
@@ -41,8 +43,24 @@ public final class FakeSummarizer: Summarizing, @unchecked Sendable {
         resumed.forEach { $0.resume() }
     }
 
+    public func waitForCalls(_ count: Int) async {
+        await withCheckedContinuation { continuation in
+            let made = lock.withLock {
+                if recorded.count < count { callWaiters.append((count, continuation)) }
+                return recorded.count >= count
+            }
+            if made { continuation.resume() }
+        }
+    }
+
     public func summarise(system: String, user: String) async throws -> SummaryResult {
-        lock.withLock { recorded.append(Call(system: system, user: user)) }
+        let reached = lock.withLock {
+            recorded.append(Call(system: system, user: user))
+            let made = recorded.count
+            defer { callWaiters.removeAll { $0.count <= made } }
+            return callWaiters.filter { $0.count <= made }.map(\.continuation)
+        }
+        reached.forEach { $0.resume() }
         await withCheckedContinuation { continuation in
             let passes = lock.withLock {
                 if held { waiting.append(continuation) }

@@ -104,6 +104,8 @@ public enum MeetingEvent: Sendable, Equatable {
     /// (design v8 §5 Interfaces).
     case voiceData(active: Bool, keys: Set<String>)
     case naming(NamingEvent)
+    /// The meeting's project and tags: on open, after a summary's filing and after a hand edit.
+    case filing(MeetingFiling)
 }
 
 public enum MeetingError: Error, Equatable, LocalizedError {
