@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A small outlined label, with a dot when it reports a state, a leading symbol, or a remove mark
-/// when it is one of a list the user edits.
+/// when it is one of a list the user edits. An Add chip is a button that adds to such a list.
 struct Chip: View {
     enum Kind {
         case plain
@@ -15,23 +15,30 @@ struct Chip: View {
         case test
         /// Filled and in the primary text colour: how a meeting ended.
         case flag
+        /// A dashed outline and a leading plus: adds an entry (decision 93).
+        case add
     }
 
     private let text: String
     private let kind: Kind
     private let symbol: String?
     private let remove: (() -> Void)?
+    private let action: (() -> Void)?
 
-    init(_ text: String, _ kind: Kind = .plain, symbol: String? = nil, remove: (() -> Void)? = nil) {
+    init(
+        _ text: String, _ kind: Kind = .plain, symbol: String? = nil, remove: (() -> Void)? = nil,
+        action: (() -> Void)? = nil
+    ) {
         self.text = text
         self.kind = kind
-        self.symbol = symbol
+        self.symbol = kind == .add ? symbol ?? "plus" : symbol
         self.remove = remove
+        self.action = action
     }
 
     private var dot: Color? {
         switch kind {
-        case .plain, .test, .flag: nil
+        case .plain, .test, .flag, .add: nil
         case .active: DS.Colors.ok
         case .inactive: DS.Colors.textTertiary
         case .warning: DS.Colors.warn
@@ -40,7 +47,7 @@ struct Chip: View {
 
     private var foreground: Color {
         switch kind {
-        case .plain, .active, .inactive: DS.Colors.textSecondary
+        case .plain, .active, .inactive, .add: DS.Colors.textSecondary
         case .warning: DS.Colors.warn
         case .test: DS.Colors.testText
         case .flag: DS.Colors.text
@@ -49,13 +56,23 @@ struct Chip: View {
 
     private var fill: Color? {
         switch kind {
-        case .plain, .active, .inactive, .warning: nil
+        case .plain, .active, .inactive, .warning, .add: nil
         case .test: DS.Colors.testFill
         case .flag: DS.Colors.sidebar
         }
     }
 
     var body: some View {
+        if let action {
+            Button(action: action) { label }
+                .buttonStyle(.plain)
+                .contentShape(Capsule())
+        } else {
+            label
+        }
+    }
+
+    private var label: some View {
         HStack(spacing: DS.Space.s3) {
             if let dot {
                 Circle().fill(dot).frame(width: 6, height: 6)
@@ -79,7 +96,11 @@ struct Chip: View {
         .frame(height: 22)
         .background {
             if let fill { Capsule().fill(fill) }
-            if kind != .test { Capsule().strokeBorder(DS.Colors.line) }
+            switch kind {
+            case .test: EmptyView()
+            case .add: DashedCapsule()
+            case .plain, .active, .inactive, .warning, .flag: Capsule().strokeBorder(DS.Colors.line)
+            }
         }
         .fixedSize()
     }
