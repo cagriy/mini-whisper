@@ -310,6 +310,9 @@ public struct Meeting: Codable, Sendable, Equatable, Identifiable {
     /// written before statistics, and left out of `init` so its callers stay as they are.
     public var utcOffsetSeconds: Int?
     public var timing: MeetingTiming?
+    /// Project and tags. Nil when nothing is set, so an unfiled meeting is written as before; left
+    /// out of `init` like `utcOffsetSeconds`.
+    public private(set) var filing: MeetingFiling?
 
     public init(
         id: UUID = UUID(),
@@ -368,6 +371,11 @@ public struct Meeting: Codable, Sendable, Equatable, Identifiable {
         guard named != title else { return false }
         title = named
         return true
+    }
+
+    /// Stores `filing`, or nil when it is empty.
+    public mutating func updateFiling(_ filing: MeetingFiling) {
+        self.filing = filing.isEmpty ? nil : filing
     }
 
     /// Transcription, naming, the current summary and every summary it replaced.

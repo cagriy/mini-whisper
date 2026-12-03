@@ -250,6 +250,38 @@ import MWMeetings
         #expect(try MeetingCoding.decoder().decode(Meeting.self, from: data) == set)
     }
 
+    // MARK: - Filing
+
+    @Test func aFileWithoutFilingDecodesUnfiled() throws {
+        let url = try #require(Bundle.module.url(forResource: "meeting-v0.5", withExtension: "json", subdirectory: "Fixtures"))
+        #expect(try MeetingCoding.decoder().decode(Meeting.self, from: Data(contentsOf: url)).filing == nil)
+    }
+
+    /// R16: an empty filing is stored as none, so the meeting is written exactly as before.
+    @Test func anEmptyFilingLeavesTheFileAsItWas() throws {
+        var meeting = MeetingFixtures.make(id: v05).meeting
+        let before = try MeetingCoding.encoder().encode(meeting)
+
+        meeting.updateFiling(MeetingFiling())
+
+        #expect(meeting.filing == nil)
+        let after = try MeetingCoding.encoder().encode(meeting)
+        #expect(after == before)
+        #expect(try object(after).keys.contains("filing") == false)
+    }
+
+    @Test func aFilingRoundTripsInTheMeeting() throws {
+        var meeting = MeetingFixtures.make(id: v05).meeting
+        meeting.updateFiling(MeetingFiling(project: "Alpha", tags: ["budget"]))
+        let data = try MeetingCoding.encoder().encode(meeting)
+
+        #expect(String(decoding: data, as: UTF8.self).contains(#""filing":{"project":"Alpha","tags":["budget"]}"#))
+        #expect(try MeetingCoding.decoder().decode(Meeting.self, from: data) == meeting)
+
+        meeting.updateFiling(MeetingFiling())
+        #expect(meeting.filing == nil)
+    }
+
     // MARK: - Voices
 
     private let alice = UUID(uuidString: "0B6F7C1E-2D3A-4B5C-8D9E-0F1A2B3C4D5E")!
