@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0b8] - 2026-12-03
+
 ### Added
 
 - Meeting projects and tags. The summary files each meeting under one of your projects, or
