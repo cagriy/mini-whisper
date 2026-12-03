@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The results page (design §5.9, R19): matching meetings with their snippets, then matching
-/// dictations, every occurrence of the query marked.
+/// The results page (design §5.9, R19): matching meetings with their matched project and tags
+/// (design v13 R13) and snippets, then matching dictations, every occurrence of the query marked.
 struct SearchPage: View {
     let model: MainWindowModel
 
@@ -42,6 +42,14 @@ struct SearchPage: View {
                 }
                 .textStyle(.rowTitle)
                 .foregroundStyle(DS.Colors.text)
+                if hit.project != nil || !hit.tags.isEmpty {
+                    FlowLayout {
+                        if let project = hit.project { Chip(marked(project), symbol: "folder") }
+                        ForEach(hit.tags, id: \.self) { Chip(marked($0)) }
+                    }
+                    .padding(.top, DS.Space.s2)
+                    .padding(.bottom, DS.Space.s1)
+                }
                 ForEach(Array(hit.snippets.enumerated()), id: \.offset) { _, snippet in
                     HStack(alignment: .firstTextBaseline, spacing: DS.Space.s4) {
                         Text(snippet.label)

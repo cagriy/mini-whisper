@@ -19,7 +19,7 @@ struct Chip: View {
         case add
     }
 
-    private let text: String
+    private let text: AttributedString
     private let kind: Kind
     private let symbol: String?
     private let remove: (() -> Void)?
@@ -27,6 +27,14 @@ struct Chip: View {
 
     init(
         _ text: String, _ kind: Kind = .plain, symbol: String? = nil, remove: (() -> Void)? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.init(AttributedString(text), kind, symbol: symbol, remove: remove, action: action)
+    }
+
+    /// Text with runs of its own, such as a search result's marked query.
+    init(
+        _ text: AttributedString, _ kind: Kind = .plain, symbol: String? = nil, remove: (() -> Void)? = nil,
         action: (() -> Void)? = nil
     ) {
         self.text = text
@@ -86,7 +94,7 @@ struct Chip: View {
             if let remove {
                 Button(action: remove) { Image(systemName: "xmark") }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Remove \(text)")
+                    .accessibilityLabel("Remove \(String(text.characters))")
             }
         }
         .font(DS.TextStyle.label.font)

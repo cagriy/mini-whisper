@@ -35,6 +35,10 @@ final class SearchModel {
         let meta: String
         /// The start, "14:30".
         let time: String
+        /// The meeting's project when the query is in it (design v13 R13).
+        let project: String?
+        /// The meeting's tags the query is in.
+        let tags: [String]
     }
 
     struct DictationHit: Identifiable, Equatable, Sendable {
@@ -124,6 +128,8 @@ final class SearchModel {
     private struct Match: Sendable {
         let meeting: Meeting
         let snippets: [Snippet]
+        let project: String?
+        let tags: [String]
     }
 
     private struct Found: Sendable {
@@ -161,7 +167,7 @@ final class SearchModel {
         found.meetings = MeetingSearch().search(needle, in: stored).compactMap { hit in
             guard let loaded = read[hit.meetingID] else { return nil }
             let snippets = hit.snippets.map { Snippet(label: label(of: $0, in: loaded), text: $0.text) }
-            return Match(meeting: loaded.meeting, snippets: snippets)
+            return Match(meeting: loaded.meeting, snippets: snippets, project: hit.project, tags: hit.tags ?? [])
         }
         found.dictations = await history.search(needle).sorted { $0.timestamp > $1.timestamp }.map { entry in
             guard entry.text.count > longDictation,
@@ -204,7 +210,9 @@ final class SearchModel {
             isTest: meeting.test != nil,
             snippets: match.snippets,
             meta: meta.joined(separator: " · "),
-            time: timeFormat.string(from: meeting.startedAt)
+            time: timeFormat.string(from: meeting.startedAt),
+            project: match.project,
+            tags: match.tags
         )
     }
 

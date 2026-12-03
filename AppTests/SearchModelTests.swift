@@ -378,6 +378,48 @@ import Testing
         #expect(!sink.messages.contains { $0.localizedCaseInsensitiveContains("maintenance") })
     }
 
+    // MARK: - Project and tags (design v13 R13)
+
+    private static let filed = loaded(
+        "Onboarding walk-through", startedHoursAgo: 3,
+        filing: MeetingFiling(project: "Northwind rollout", tags: ["q1 budget", "pricing", "budget review"])
+    )
+
+    @Test func aProjectMatchCarriesTheProjectAndNoSnippets() async throws {
+        let harness = Harness([Self.filed])
+        defer { harness.cleanUp() }
+
+        await harness.search("north")
+
+        let hit = try #require(harness.model.meetings.first)
+        #expect(hit.project == "Northwind rollout")
+        #expect(hit.tags.isEmpty)
+        #expect(hit.snippets.isEmpty)
+    }
+
+    @Test func aTagMatchCarriesOnlyTheMatchingTags() async throws {
+        let harness = Harness([Self.filed])
+        defer { harness.cleanUp() }
+
+        await harness.search("budget")
+
+        let hit = try #require(harness.model.meetings.first)
+        #expect(hit.tags == ["q1 budget", "budget review"])
+        #expect(hit.project == nil)
+    }
+
+    @Test func aHitOnNeitherCarriesNoProjectOrTags() async throws {
+        let harness = Harness([Self.northwind, Self.filed])
+        defer { harness.cleanUp() }
+
+        await harness.search("maintenance")
+
+        let hit = try #require(harness.model.meetings.first)
+        #expect(harness.model.meetings.map(\.title) == ["Northwind rollout sync"])
+        #expect(hit.project == nil)
+        #expect(hit.tags.isEmpty)
+    }
+
     // MARK: - Labels
 
     @Test func labelNamesTheSpeakerNoteOrSummary() {
@@ -416,10 +458,11 @@ import Testing
         segment: (speaker: Int, start: Double, text: String)? = nil,
         note: String? = nil,
         summary: String? = nil,
-        test: TestCallTag? = nil
+        test: TestCallTag? = nil,
+        filing: MeetingFiling? = nil
     ) -> LoadedMeeting {
         let start = now.addingTimeInterval(-startedHoursAgo * 3600)
-        let meeting = Meeting(
+        var meeting = Meeting(
             title: title, startedAt: start, endedAt: start.addingTimeInterval(duration), durationSeconds: duration,
             mode: mode, engine: .speechmaticsStandard, userName: "Alex",
             speakers: [SpeakerLabel(id: 0, name: "Alex", isUser: true), SpeakerLabel(id: 3, name: "Speaker 3")],
@@ -428,6 +471,7 @@ import Testing
             },
             test: test
         )
+        if let filing { meeting.updateFiling(filing) }
         let segments = segment.map {
             [Segment(
                 speaker: $0.speaker, start: $0.start, end: $0.start + 3, text: $0.text,
