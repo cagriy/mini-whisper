@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meetings list filter options</title>
+<style>
+/* VOICE: the app itself, calm and exact. IDEA: where a meeting's project and tags sit on the
+   meeting pages. PICTURE: three placements, each drawn on the finished page, the live header and
+   the chooser. COLOUR and TYPE: Mini Whisper's DESIGN.md tokens, light and dark. */
+:root {
+  color-scheme: light;
+  --accent: #2A6FC9; --on: #FFFFFF; --soft: #E3EEFB; --canvas: #FBFAF7; --sidebar: #F2F0EA; --card: #FFFFFF;
+  --hover: #ECE9E2; --line: #E1DDD3; --text: #23221F; --text2: #6B675E; --text3: #969084;
+  --rec: #D2452D; --ok: #2F8A5B; --shadow: 0 14px 36px rgba(35,34,31,0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --accent: #7DB8F0; --on: #10202F; --soft: #2A3948; --canvas: #262522; --sidebar: #1E1D1B; --card: #2F2E2A;
+    --hover: #39372F; --line: #46443D; --text: #F1EEE7; --text2: #B4AFA4; --text3: #878278;
+    --rec: #F07A62; --ok: #7FC79E; --shadow: 0 14px 36px rgba(0,0,0,0.45);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --accent: #7DB8F0; --on: #10202F; --soft: #2A3948; --canvas: #262522; --sidebar: #1E1D1B; --card: #2F2E2A;
+  --hover: #39372F; --line: #46443D; --text: #F1EEE7; --text2: #B4AFA4; --text3: #878278;
+  --rec: #F07A62; --ok: #7FC79E; --shadow: 0 14px 36px rgba(0,0,0,0.45);
+}
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+body {
+  margin: 0; background: var(--sidebar); color: var(--text);
+  font: 13px/18px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+.banner { padding: 24px max(5vw, 16px) 8px; max-width: 920px; }
+.banner h1 { font: 500 28px/34px "New York", ui-serif, Georgia, serif; margin: 0 0 6px; }
+.banner p { margin: 0 0 6px; color: var(--text2); line-height: 19px; }
+.banner .tag { display: inline-block; font-size: 11px; font-weight: 600; line-height: 14px;
+  padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--text2); margin-bottom: 10px; }
+.data { color: var(--text3); font-size: 12px; }
+.options { padding: 8px max(5vw, 16px) 48px; display: grid; gap: 36px; }
+.option, .shared { max-width: 920px; }
+.option > header h2, .shared > header h2 { font: 600 16px/24px inherit; font-family: inherit; margin: 0; }
+.option > header h2 code { font: 600 13px/24px ui-monospace, "SF Mono", monospace; color: var(--text2); }
+.option > header p, .shared > header p { margin: 2px 0 10px; color: var(--text2); }
+.cap { color: var(--text3); font-size: 12px; line-height: 16px; margin: 16px 0 6px; }
+.window { background: var(--canvas); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+.pad { padding: 20px 32px 22px; min-width: 620px; }
+.livebar { padding: 14px 20px; min-width: 760px; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.livebar .sp { flex: 1; }
+.livebar .t { font: 500 20px/26px "New York", ui-serif, Georgia, serif; }
+.livebar .el { font-weight: 600; font-variant-numeric: tabular-nums; }
+.livebar .cost { color: var(--text2); font-variant-numeric: tabular-nums; }
+
+/* App components */
+.title { font: 500 28px/34px "New York", ui-serif, Georgia, serif; margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border: 1px solid var(--line);
+  border-radius: 999px; font-size: 11px; line-height: 14px; font-weight: 600; color: var(--text2); white-space: nowrap; }
+.chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.chip .x { color: var(--text3); font-weight: 400; font-size: 12px; cursor: default; }
+.chip.add { border-style: dashed; color: var(--text2); }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 11px; border: 1px solid var(--line);
+  border-radius: 999px; font-size: 12px; line-height: 16px; color: var(--text); background: transparent; white-space: nowrap; }
+.pill.primary { background: var(--accent); border-color: var(--accent); color: var(--on); font-weight: 500; }
+.pill.big { height: 30px; padding: 0 16px; font-size: 13px; }
+.pill.quiet { border-color: transparent; color: var(--text2); }
+.pill .sq { width: 9px; height: 9px; border-radius: 2px; background: var(--rec); }
+.seg { display: inline-flex; background: var(--sidebar); border: 1px solid var(--line); border-radius: 999px; padding: 2px; margin-top: 12px; }
+.seg span { padding: 3px 12px; border-radius: 999px; font-size: 12px; color: var(--text2); }
+.seg span.on { background: var(--card); color: var(--text); font-weight: 500; }
+.status { display: flex; align-items: center; gap: 10px; background: var(--soft); border-radius: 10px; padding: 8px 12px; margin-top: 12px; }
+.status .msg { flex: 1; }
+.status b { font-weight: 600; }
+.caret { font-size: 9px; color: var(--text3); margin-left: 1px; }
+.folder { width: 13px; height: 11px; flex: none; }
+.folder path { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; }
+.link { color: var(--accent); }
+.meta { color: var(--text3); font-size: 12px; line-height: 16px; }
+.body2 { color: var(--text2); }
+
+/* Project control, option A: a filled pill */
+.proj { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 9px; border-radius: 999px;
+  background: var(--soft); color: var(--accent); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.proj .caret { color: var(--accent); opacity: .7; }
+.proj.none { background: transparent; border: 1px dashed var(--line); color: var(--text2); font-weight: 400; }
+.proj.none .caret { color: var(--text3); }
+.filing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.filing .gap { width: 6px; }
+
+/* Option B: eyebrow and text tags */
+.eyebrow { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--accent); margin-bottom: 2px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.eyebrow .none { color: var(--text3); font-weight: 400; }
+.eyebrow .sug { color: var(--text2); font-weight: 400; }
+.eyebrow .act { font-weight: 500; }
+.tagline { margin-top: 8px; color: var(--text2); font-size: 12px; line-height: 16px; }
+.tagline .sep { color: var(--text3); margin: 0 5px; }
+.tagline .addt { color: var(--accent); margin-left: 10px; }
+
+/* Option C: labelled rows */
+.rowsbox { margin-top: 14px; border-top: 1px solid var(--line); }
+.lrow { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.lrow .k { font-weight: 500; }
+.lrow .v { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.field { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; height: 26px; min-width: 220px; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); font-size: 13px; }
+.field.ph { color: var(--text3); }
+.field.tagin { min-width: 110px; height: 22px; font-size: 12px; border-radius: 999px; color: var(--text3); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 16px; margin-top: 14px; }
+.srow { display: flex; align-items: center; gap: 16px; padding: 14px 0; }
+.srow .l { flex: 1; }
+.srow .l b { font-weight: 500; display: block; }
+.srow .l span { color: var(--text2); font-size: 12px; line-height: 16px; }
+
+/* Chooser slice */
+.modecards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; opacity: .5; }
+.modecards div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; font-weight: 500; }
+.modecards div:first-child { border: 2px solid var(--accent); padding: 11px 15px; }
+.startrow { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.startrow .sp { flex: 1; }
+.choline { margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Menus */
+.menus { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; align-items: start; }
+.menu { background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 5px; width: 240px; max-width: 100%; }
+.menu .mi { display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 6px; }
+.menu .mi.hi { background: var(--hover); }
+.menu .mi .ck { width: 12px; color: var(--accent); font-weight: 600; }
+.menu .mi .h { color: var(--text3); font-size: 12px; margin-left: auto; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+.menu .in { margin: 4px; height: 26px; border: 1px solid var(--accent); box-shadow: 0 0 0 3px var(--soft); border-radius: 8px; padding: 0 9px; display: flex; align-items: center; }
+.menu .in i { width: 1px; height: 14px; background: var(--text); margin-left: 1px; }
+.menu .new { color: var(--text2); }
+.menu .new b { color: var(--text); font-weight: 500; }
+
+/* Set 2: list, search, settings */
+.pagecol { padding: 22px 28px 20px; min-width: 660px; }
+.ptitle { font: 500 28px/34px "New York", ui-serif, Georgia, serif; margin: 0 0 6px; }
+.countline { display: flex; align-items: center; gap: 10px; color: var(--text2); flex-wrap: wrap; min-height: 26px; }
+.countline .sp { flex: 1; }
+.day { font-size: 11px; line-height: 14px; font-weight: 600; color: var(--text3); margin: 14px 12px 4px; }
+.row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border-radius: 10px; }
+.row.hov { background: var(--hover); }
+.tile { width: 32px; height: 32px; border-radius: 8px; background: var(--soft); color: var(--accent); flex: none; display: grid; place-items: center; }
+.tile svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.row .c { flex: 1; }
+.row .rt { font-size: 14px; line-height: 20px; font-weight: 500; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row .sub { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .mt { color: var(--text3); font-size: 12px; line-height: 16px; min-height: 24px; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.row .mt .pj { color: var(--accent); font-weight: 500; }
+.row .tm { color: var(--text2); font-variant-numeric: tabular-nums; }
+.row .acts { margin-left: auto; display: flex; gap: 6px; }
+.pill.on { background: var(--soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+.pill.red { color: var(--rec); }
+.rail { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.rail .sp { flex: 1; }
+.rchip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--text); white-space: nowrap; }
+.rchip i { font-style: normal; color: var(--text3); font-variant-numeric: tabular-nums; }
+.rchip.on { background: var(--soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+.rchip.on i { color: var(--accent); opacity: .75; }
+.proj.sm { height: 20px; font-size: 11px; padding: 0 8px; gap: 5px; }
+.chip.sm { height: 20px; padding: 0 8px; }
+.rowchips { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0 1px; }
+.empty { text-align: center; padding: 36px 0 30px; color: var(--text2); }
+.empty b { display: block; font: 500 20px/26px "New York", ui-serif, Georgia, serif; color: var(--text); margin-bottom: 4px; }
+.empty .pill { margin-top: 12px; }
+mark { background: var(--soft); color: inherit; border-radius: 3px; padding: 0 1px; }
+.snip { display: flex; gap: 8px; align-items: baseline; color: var(--text2); }
+.snip .lb { color: var(--text3); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; flex: none; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.scard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.scard h4 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+.scard .desc { color: var(--text2); margin: 2px 0 12px; }
+.plist { border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
+.prow { display: flex; align-items: center; gap: 10px; padding: 7px 12px; min-height: 40px; border-top: 1px solid var(--line); }
+.prow:first-child { border-top: 0; }
+.prow .nm { flex: 1; }
+.prow .nm b { font-weight: 500; display: flex; align-items: center; gap: 8px; }
+.prow .nm span.h { color: var(--text2); font-size: 12px; line-height: 16px; display: block; }
+.prow .nm span.h.ph { color: var(--text3); }
+.prow.hov { background: var(--hover); }
+.prow.edit { display: block; padding: 10px 12px; }
+.prow .frow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inp { height: 26px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 0 9px; display: inline-flex; align-items: center; font-size: 13px; }
+.inp.ph { color: var(--text3); }
+.inp.err { border-color: var(--rec); }
+.inp.grow { flex: 1; min-width: 160px; }
+.errline { color: var(--rec); font-size: 12px; line-height: 16px; margin-top: 5px; }
+.chip.active { background: var(--soft); border-color: transparent; color: var(--accent); }
+.foot { color: var(--text3); font-size: 12px; line-height: 16px; margin-top: 10px; }
+.dialog { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 20px; width: 340px; max-width: 100%; }
+.dialog b { font-size: 14px; line-height: 20px; font-weight: 600; display: block; }
+.dialog p { color: var(--text2); margin: 6px 0 16px; }
+.dialog .btns { display: flex; justify-content: flex-end; gap: 8px; }
+</style>
+</head>
+<body>
+
+<header class="banner">
+  <span class="tag">Mockup — not shipping code · v13 · set 2 of 2 · Accepted: A. Menu pills · 2026-12-03</span>
+  <h1>Finding and managing</h1>
+  <p>How the Meetings list filters by project and tag and what its rows show. Each option is drawn at rest and filtered to one project and one tag. Under the options: the empty result, the Search row and the Settings card, which are the same whichever option is chosen.</p>
+  <p>Options differ on where the filter lives and how much each row carries: two menus and quiet rows, a rail of project chips, or rows whose chips are the filter.</p>
+  <p class="data">Follows DESIGN.md: List row, Tile, Chip, Pill button, Pill menu, Card, Rounded field, Dialog, and set 1's accepted Filing row (tinted project pill, tag chips). SF Pro and New York intended, system fonts used here. Light and dark follow your system. Names, projects and tags are made up. Test calls carry no project or tags and never match “No project”.</p>
+</header>
+
+<main class="options">
+
+  <section class="option" data-mf-option="menu-pills" id="menu-pills">
+    <header>
+      <h2>A. Menu pills <code>menu-pills</code> · Accepted 2026-12-03</h2>
+      <p>Two pill menus on the count line, Project and Tag, each a plain list with All first (Project also offers No project). A set menu turns tinted and Reset appears. Rows gain only the project, as accent text leading the meta line; tags stay on the meeting page. Trade-off: the quietest list and it holds any number of projects, but tags cannot be seen without opening a meeting or the Tag menu.</p>
+    </header>
+    <p class="cap">At rest: the second row is hovered</p>
+    <div class="window"><div class="pagecol"><h3 class="ptitle">Meetings</h3><div class="countline"><span>42 meetings · 310 MB audio</span><span class="link">Show in Finder</span><span class="sp"></span><span class="pill">Project: All <span class="caret">▾</span></span><span class="pill">Tag: All <span class="caret">▾</span></span></div><div class="day">Yesterday</div>
+<div class="row hov"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Pricing review · 2 Dec 2026 14:30</span></div><div class="sub">Agreed the Q1 price list and who signs off the discount bands.</div><div class="mt"><span><span class="pj">Northwind rollout</span>· 48 min · Remote call · 3 speakers · $0.42</span><span class="acts"><span class="pill">Open</span><span class="pill">Export <span class="caret">▾</span></span><span class="pill red">Delete</span></span></div></div><span class="tm">14:30</span></div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Onboarding checklist walk-through</span></div><div class="sub">Went through the rollout checklist; two steps moved to January.</div><div class="mt"><span><span class="pj">Northwind rollout</span>· 26 min · Remote call · 2 speakers · $0.21</span></div></div><span class="tm">11:05</span></div>
+<div class="day">Tuesday 1 Dec</div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><circle cx="5.500" cy="6" r="2"/><circle cx="11" cy="6.500" r="1.600"/><path d="M2 13c.4-2 1.800-3 3.500-3s3.100 1 3.500 3M10 10.200c2-.4 3.600.6 4 2.800"/></svg></span><div class="c"><div class="rt"><span>Data centre move · 1 Dec 2026 10:00</span></div><div class="sub">Compared the two vendor quotes for the rack migration.</div><div class="mt"><span>31 min · In the room · 4 speakers · $0.27</span></div></div><span class="tm">10:00</span></div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><circle cx="5.500" cy="6" r="2"/><circle cx="11" cy="6.500" r="1.600"/><path d="M2 13c.4-2 1.800-3 3.500-3s3.100 1 3.500 3M10 10.200c2-.4 3.600.6 4 2.800"/></svg></span><div class="c"><div class="rt"><span>Interview debrief: platform engineer</span></div><div class="sub">Strong on systems design; a second round is booked.</div><div class="mt"><span><span class="pj">Hiring 2027</span>· 19 min · In the room · 3 speakers · $0.16</span></div></div><span class="tm">09:10</span></div></div></div>
+    <p class="cap">Filtered to Northwind rollout and pricing</p>
+    <div class="window"><div class="pagecol"><h3 class="ptitle">Meetings</h3><div class="countline"><span>2 of 42 meetings</span><span class="link">Show in Finder</span><span class="sp"></span><span class="pill on">Project: Northwind rollout <span class="caret" style="color:var(--accent)">▾</span></span><span class="pill on">Tag: pricing <span class="caret" style="color:var(--accent)">▾</span></span><span class="link">Reset</span></div><div class="day">Yesterday</div>
+<div class="row hov"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Pricing review · 2 Dec 2026 14:30</span></div><div class="sub">Agreed the Q1 price list and who signs off the discount bands.</div><div class="mt"><span><span class="pj">Northwind rollout</span>· 48 min · Remote call · 3 speakers · $0.42</span><span class="acts"><span class="pill">Open</span><span class="pill">Export <span class="caret">▾</span></span><span class="pill red">Delete</span></span></div></div><span class="tm">14:30</span></div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Onboarding checklist walk-through</span></div><div class="sub">Went through the rollout checklist; two steps moved to January.</div><div class="mt"><span><span class="pj">Northwind rollout</span>· 26 min · Remote call · 2 speakers · $0.21</span></div></div><span class="tm">11:05</span></div></div></div>
+  </section>
+
+  <section class="option" data-mf-option="project-rail" id="project-rail">
+    <header>
+      <h2>B. Project rail <code>project-rail</code> · Not chosen</h2>
+      <p>A rail of project chips with meeting counts under the count line, with the Tag menu at its end; one click switches project. Rows show the project as a small pill beside the title (dropped when the rail already says it) and tags as text ending the meta line. Trade-off: projects become the way to browse and counts are visible, but the rail wraps to several lines past six or so projects and adds a permanent band above the list.</p>
+    </header>
+    <p class="cap">At rest: All is selected</p>
+    <div class="window"><div class="pagecol"><h3 class="ptitle">Meetings</h3><div class="countline"><span>42 meetings · 310 MB audio</span><span class="link">Show in Finder</span></div><div class="rail"><span class="rchip on">All <i>42</i></span><span class="rchip">Northwind rollout <i>12</i></span><span class="rchip">Hiring 2027 <i>4</i></span><span class="rchip">Website refresh <i>3</i></span><span class="rchip">No project <i>23</i></span><span class="sp"></span><span class="pill">Tag: All <span class="caret">▾</span></span></div><div class="day">Yesterday</div>
+<div class="row hov"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Pricing review · 2 Dec 2026 14:30</span><span class="proj sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg>Northwind rollout</span></div><div class="sub">Agreed the Q1 price list and who signs off the discount bands.</div><div class="mt"><span>48 min · Remote call · 3 speakers · $0.42 · pricing, q1 budget, hiring plan</span><span class="acts"><span class="pill">Open</span><span class="pill">Export <span class="caret">▾</span></span><span class="pill red">Delete</span></span></div></div><span class="tm">14:30</span></div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Onboarding checklist walk-through</span><span class="proj sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg>Northwind rollout</span></div><div class="sub">Went through the rollout checklist; two steps moved to January.</div><div class="mt"><span>26 min · Remote call · 2 speakers · $0.21 · onboarding, pricing</span></div></div><span class="tm">11:05</span></div>
+<div class="day">Tuesday 1 Dec</div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><circle cx="5.500" cy="6" r="2"/><circle cx="11" cy="6.500" r="1.600"/><path d="M2 13c.4-2 1.800-3 3.500-3s3.100 1 3.500 3M10 10.200c2-.4 3.600.6 4 2.800"/></svg></span><div class="c"><div class="rt"><span>Data centre move · 1 Dec 2026 10:00</span></div><div class="sub">Compared the two vendor quotes for the rack migration.</div><div class="mt"><span>31 min · In the room · 4 speakers · $0.27 · migration, vendor contract</span></div></div><span class="tm">10:00</span></div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><circle cx="5.500" cy="6" r="2"/><circle cx="11" cy="6.500" r="1.600"/><path d="M2 13c.4-2 1.800-3 3.500-3s3.100 1 3.500 3M10 10.200c2-.4 3.600.6 4 2.800"/></svg></span><div class="c"><div class="rt"><span>Interview debrief: platform engineer</span><span class="proj sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg>Hiring 2027</span></div><div class="sub">Strong on systems design; a second round is booked.</div><div class="mt"><span>19 min · In the room · 3 speakers · $0.16 · interview, hiring plan</span></div></div><span class="tm">09:10</span></div></div></div>
+    <p class="cap">Filtered: the rail selects the project, the menu the tag</p>
+    <div class="window"><div class="pagecol"><h3 class="ptitle">Meetings</h3><div class="countline"><span>2 of 42 meetings</span><span class="link">Show in Finder</span><span class="sp"></span><span class="link">Reset</span></div><div class="rail"><span class="rchip">All <i>42</i></span><span class="rchip on">Northwind rollout <i>12</i></span><span class="rchip">Hiring 2027 <i>4</i></span><span class="rchip">Website refresh <i>3</i></span><span class="rchip">No project <i>23</i></span><span class="sp"></span><span class="pill on">Tag: pricing <span class="caret" style="color:var(--accent)">▾</span></span></div><div class="day">Yesterday</div>
+<div class="row hov"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Pricing review · 2 Dec 2026 14:30</span></div><div class="sub">Agreed the Q1 price list and who signs off the discount bands.</div><div class="mt"><span>48 min · Remote call · 3 speakers · $0.42 · pricing, q1 budget, hiring plan</span><span class="acts"><span class="pill">Open</span><span class="pill">Export <span class="caret">▾</span></span><span class="pill red">Delete</span></span></div></div><span class="tm">14:30</span></div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Onboarding checklist walk-through</span></div><div class="sub">Went through the rollout checklist; two steps moved to January.</div><div class="mt"><span>26 min · Remote call · 2 speakers · $0.21 · onboarding, pricing</span></div></div><span class="tm">11:05</span></div></div></div>
+  </section>
+
+  <section class="option" data-mf-option="row-chips" id="row-chips">
+    <header>
+      <h2>C. Row chips <code>row-chips</code> · Not chosen</h2>
+      <p>Rows carry a line of chips, project pill then tags, and clicking any of them filters by it. Active filters sit on the count line as removable chips; a single Filter menu holds the full lists and No project. Trade-off: everything about a meeting is visible in the list and filtering needs no menu, but every row is a line taller and the list reads busier.</p>
+    </header>
+    <p class="cap">At rest: chips on every filed row</p>
+    <div class="window"><div class="pagecol"><h3 class="ptitle">Meetings</h3><div class="countline"><span>42 meetings · 310 MB audio</span><span class="link">Show in Finder</span><span class="sp"></span><span class="pill">Filter <span class="caret">▾</span></span></div><div class="day">Yesterday</div>
+<div class="row hov"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Pricing review · 2 Dec 2026 14:30</span></div><div class="sub">Agreed the Q1 price list and who signs off the discount bands.</div><div class="rowchips"><span class="proj sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg>Northwind rollout</span><span class="chip sm">pricing</span><span class="chip sm">q1 budget</span><span class="chip sm">hiring plan</span></div><div class="mt"><span>48 min · Remote call · 3 speakers · $0.42</span><span class="acts"><span class="pill">Open</span><span class="pill">Export <span class="caret">▾</span></span><span class="pill red">Delete</span></span></div></div><span class="tm">14:30</span></div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Onboarding checklist walk-through</span></div><div class="sub">Went through the rollout checklist; two steps moved to January.</div><div class="rowchips"><span class="proj sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg>Northwind rollout</span><span class="chip sm">onboarding</span><span class="chip sm">pricing</span></div><div class="mt"><span>26 min · Remote call · 2 speakers · $0.21</span></div></div><span class="tm">11:05</span></div>
+<div class="day">Tuesday 1 Dec</div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><circle cx="5.500" cy="6" r="2"/><circle cx="11" cy="6.500" r="1.600"/><path d="M2 13c.4-2 1.800-3 3.500-3s3.100 1 3.500 3M10 10.200c2-.4 3.600.6 4 2.800"/></svg></span><div class="c"><div class="rt"><span>Data centre move · 1 Dec 2026 10:00</span></div><div class="sub">Compared the two vendor quotes for the rack migration.</div><div class="rowchips"><span class="chip sm">migration</span><span class="chip sm">vendor contract</span></div><div class="mt"><span>31 min · In the room · 4 speakers · $0.27</span></div></div><span class="tm">10:00</span></div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><circle cx="5.500" cy="6" r="2"/><circle cx="11" cy="6.500" r="1.600"/><path d="M2 13c.4-2 1.800-3 3.500-3s3.100 1 3.500 3M10 10.200c2-.4 3.600.6 4 2.800"/></svg></span><div class="c"><div class="rt"><span>Interview debrief: platform engineer</span></div><div class="sub">Strong on systems design; a second round is booked.</div><div class="rowchips"><span class="proj sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg>Hiring 2027</span><span class="chip sm">interview</span><span class="chip sm">hiring plan</span></div><div class="mt"><span>19 min · In the room · 3 speakers · $0.16</span></div></div><span class="tm">09:10</span></div></div></div>
+    <p class="cap">Filtered by clicking the project pill and the pricing chip</p>
+    <div class="window"><div class="pagecol"><h3 class="ptitle">Meetings</h3><div class="countline"><span>2 of 42 meetings</span><span class="link">Show in Finder</span><span class="sp"></span><span class="proj sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg>Northwind rollout <span style="font-weight:400;opacity:.8">×</span></span><span class="chip sm active">pricing <span style="font-weight:400">×</span></span><span class="pill">Filter <span class="caret">▾</span></span></div><div class="day">Yesterday</div>
+<div class="row hov"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Pricing review · 2 Dec 2026 14:30</span></div><div class="sub">Agreed the Q1 price list and who signs off the discount bands.</div><div class="rowchips"><span class="proj sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg>Northwind rollout</span><span class="chip sm">pricing</span><span class="chip sm">q1 budget</span><span class="chip sm">hiring plan</span></div><div class="mt"><span>48 min · Remote call · 3 speakers · $0.42</span><span class="acts"><span class="pill">Open</span><span class="pill">Export <span class="caret">▾</span></span><span class="pill red">Delete</span></span></div></div><span class="tm">14:30</span></div>
+<div class="row"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Onboarding checklist walk-through</span></div><div class="sub">Went through the rollout checklist; two steps moved to January.</div><div class="rowchips"><span class="proj sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg>Northwind rollout</span><span class="chip sm">onboarding</span><span class="chip sm">pricing</span></div><div class="mt"><span>26 min · Remote call · 2 speakers · $0.21</span></div></div><span class="tm">11:05</span></div></div></div>
+  </section>
+
+  <section class="shared">
+    <header>
+      <h2>The same in every option</h2>
+      <p>Not part of the choice. Say so if any of these should change.</p>
+    </header>
+
+    <p class="cap">Meetings: a filter with no matches</p>
+    <div class="window"><div class="pagecol"><h3 class="ptitle">Meetings</h3>
+      <div class="countline"><span>0 of 42 meetings</span><span class="link">Show in Finder</span></div>
+      <div class="empty"><b>No meetings match</b>Nothing is filed under Website refresh with the tag pricing.<br><span class="pill">Reset filter</span></div>
+    </div></div>
+
+    <p class="cap">Search for “north”: the project matched; and for “budget”: a tag matched, beside the usual snippets</p>
+    <div class="window"><div class="pagecol">
+      <div class="day">Meetings · 2</div>
+      <div class="row"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Onboarding checklist walk-through</span></div>
+        <div class="rowchips"><span class="chip sm"><svg class="folder" viewBox="0 0 13 11"><path d="M1 2.2c0-.7.5-1.2 1.2-1.2h2.6l1.3 1.6h4.7c.7 0 1.2.5 1.2 1.2v5c0 .7-.5 1.2-1.2 1.2H2.2C1.5 10 1 9.500 1 8.800z"/></svg><span><mark>North</mark>wind rollout</span></span></div>
+        <div class="mt"><span>1 Dec 2026 · 26 min · Remote call</span></div></div><span class="tm">11:05</span></div>
+      <div class="row"><span class="tile"><svg viewBox="0 0 16 16"><path d="M2 8h1.500M5 5v6M8 3v10M11 5.500v5M13.500 8H14"/></svg></span><div class="c"><div class="rt"><span>Pricing review · 2 Dec 2026 14:30</span></div>
+        <div class="rowchips"><span class="chip sm">q1 <mark>budget</mark></span></div>
+        <div class="snip"><span class="lb">12:04</span><span>…so the <mark>budget</mark> line for contractors moves into the second quarter…</span></div>
+        <div class="snip"><span class="lb">Summary</span><span>…<mark>Budget</mark> owner confirmed as Maya; sign-off by Friday…</span></div>
+        <div class="mt"><span>2 Dec 2026 · 48 min · Remote call</span></div></div><span class="tm">14:30</span></div>
+    </div></div>
+
+    <p class="cap">Settings › Meetings: the Projects card. Second row hovered; third row being edited with a name already in use</p>
+    <div class="two">
+      <div class="scard">
+        <h4>Projects</h4>
+        <div class="desc">The summary files each meeting under one of these, or suggests a new one. A hint tells it what belongs there.</div>
+        <div class="plist">
+          <div class="prow"><span class="nm"><b>Hiring 2027</b><span class="h">Interviews, debriefs and headcount planning.</span></span></div>
+          <div class="prow hov"><span class="nm"><b>Northwind rollout <span class="chip sm active">Default</span></b><span class="h">The Northwind customer launch: pricing, onboarding, support.</span></span><span class="pill quiet">Clear default</span><span class="pill quiet">Edit</span><span class="pill quiet red">Delete</span></div>
+          <div class="prow edit">
+            <div class="frow"><span class="inp err" style="width:170px">Hiring 2027</span><span class="inp grow">Site redesign and copy.</span><span class="pill">Cancel</span><span class="pill primary">Save</span></div>
+            <div class="errline">A project with this name exists</div>
+          </div>
+          <div class="prow"><span class="nm"><b>Atlas migration</b><span class="h ph">No hint</span></span></div>
+          <div class="prow"><div class="frow" style="flex:1"><span class="inp ph" style="width:170px">Add a project</span><span class="inp ph grow">Hint for the summary (optional)</span><span class="pill">Add</span></div></div>
+        </div>
+        <div class="foot">Project names, hints and the tags in use are sent to Anthropic with each summary request. New meetings start on the default project; without one, the summary chooses.</div>
+      </div>
+      <div>
+        <div class="dialog">
+          <b>Delete “Hiring 2027”?</b>
+          <p>4 meetings become unassigned. Their tags stay.</p>
+          <div class="btns"><span class="pill big">Cancel</span><span class="pill big" style="color:var(--rec)">Delete</span></div>
+        </div>
+        <p class="cap">Hover on a row that is not the default offers Make default, Edit, Delete. Edit turns the row into name and hint fields; Return saves.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>
+
+<!-- mockup-feedback:start -->
+<style>
+.mf-bar {
+  --mf-bg: #f6f7f9;
+  --mf-fg: #1a2127;
+  --mf-muted: #59646d;
+  --mf-line: #d3d9de;
+  --mf-field: #ffffff;
+  --mf-accent: #2f5fd0;
+  --mf-accent-fg: #ffffff;
+  --mf-ok: #1d7a4c;
+  --mf-warn: #8f5d00;
+  --mf-err: #b2322b;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mf-bar {
+    --mf-bg: #161b20;
+    --mf-fg: #e3e8ec;
+    --mf-muted: #98a3ab;
+    --mf-line: #2d363e;
+    --mf-field: #0f1317;
+    --mf-accent: #7ea2f5;
+    --mf-accent-fg: #0b1220;
+    --mf-ok: #57c48c;
+    --mf-warn: #e2ac45;
+    --mf-err: #f08077;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] .mf-bar {
+  --mf-bg: #161b20;
+  --mf-fg: #e3e8ec;
+  --mf-muted: #98a3ab;
+  --mf-line: #2d363e;
+  --mf-field: #0f1317;
+  --mf-accent: #7ea2f5;
+  --mf-accent-fg: #0b1220;
+  --mf-ok: #57c48c;
+  --mf-warn: #e2ac45;
+  --mf-err: #f08077;
+  color-scheme: dark;
+}
+.mf-bar, .mf-bar * { box-sizing: border-box; }
+.mf-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2147483000;
+  margin: 24px 0 0;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--mf-bg);
+  color: var(--mf-fg);
+  border-top: 1px solid var(--mf-line);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.08);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: left;
+}
+.mf-bar[hidden] { display: none; }
+.mf-bar .mf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.mf-bar .mf-tag {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mf-muted);
+}
+.mf-bar .mf-title { font-weight: 600; }
+.mf-bar .mf-context { color: var(--mf-muted); min-width: 0; overflow-wrap: anywhere; }
+.mf-bar .mf-toggle {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--mf-accent);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.mf-bar .mf-body { display: flex; flex-direction: column; gap: 8px; }
+.mf-bar.mf-collapsed .mf-body { display: none; }
+.mf-bar .mf-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+.mf-bar .mf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1.5px solid var(--mf-line);
+  border-radius: 999px;
+  background: var(--mf-field);
+  cursor: pointer;
+}
+.mf-bar .mf-chip input { margin: 0; accent-color: var(--mf-accent); }
+.mf-bar .mf-chip:has(input:checked) { border-color: var(--mf-accent); }
+.mf-bar .mf-chip:has(input:focus-visible) { outline: 2px solid var(--mf-accent); outline-offset: 2px; }
+.mf-bar .mf-note {
+  width: 100%;
+  min-height: 38px;
+  max-height: 140px;
+  padding: 7px 10px;
+  resize: vertical;
+  font: inherit;
+  color: var(--mf-fg);
+  background: var(--mf-field);
+  border: 1.5px solid var(--mf-line);
+  border-radius: 8px;
+}
+.mf-bar .mf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mf-bar .mf-btn {
+  padding: 7px 12px;
+  border: 1.5px solid var(--mf-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mf-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mf-bar .mf-btn.mf-primary { background: var(--mf-accent); border-color: var(--mf-accent); color: var(--mf-accent-fg); }
+.mf-bar .mf-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.mf-bar .mf-btn:focus-visible, .mf-bar .mf-toggle:focus-visible, .mf-bar .mf-note:focus-visible {
+  outline: 2px solid var(--mf-accent);
+  outline-offset: 2px;
+}
+.mf-bar .mf-channel { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--mf-muted); }
+.mf-bar .mf-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mf-muted); }
+.mf-bar .mf-channel[data-state="available"] .mf-dot { background: var(--mf-ok); }
+.mf-bar .mf-channel[data-state="no_session"] .mf-dot,
+.mf-bar .mf-channel[data-state="writers_only"] .mf-dot { background: var(--mf-warn); }
+.mf-bar .mf-channel[data-state="blocked"] .mf-dot { background: var(--mf-err); }
+.mf-bar .mf-result { margin: 0; font-size: 13px; }
+.mf-bar .mf-result[data-kind="ok"] { color: var(--mf-ok); }
+.mf-bar .mf-result[data-kind="err"] { color: var(--mf-err); }
+.mf-bar .mf-verdict { margin: 0; font-weight: 600; }
+[data-mf-option].mf-selected { outline: 3px solid #3b6fe0; outline-offset: 4px; }
+</style>
+<aside class="mf-bar" id="mf-bar" role="region" aria-label="Mockup feedback" data-uncommentable hidden>
+  <div class="mf-head">
+    <span class="mf-tag">Feedback</span>
+    <span class="mf-title" id="mf-title"></span>
+    <span class="mf-context" id="mf-context"></span>
+    <button type="button" class="mf-toggle" id="mf-toggle" aria-expanded="true" aria-controls="mf-body">Hide</button>
+  </div>
+  <div class="mf-body" id="mf-body">
+    <p class="mf-verdict" id="mf-verdict" hidden></p>
+    <fieldset class="mf-options" id="mf-options" hidden></fieldset>
+    <textarea class="mf-note" id="mf-note" maxlength="1500" placeholder="Note for Claude (optional; required to request changes)" aria-label="Note for Claude"></textarea>
+    <div class="mf-actions" id="mf-actions"></div>
+    <p class="mf-channel" id="mf-channel" data-state="checking">
+      <span class="mf-dot" aria-hidden="true"></span>
+      <span id="mf-channel-text">Checking whether a Claude session is listening.</span>
+      <button type="button" class="mf-toggle" id="mf-recheck" hidden>Check again</button>
+    </p>
+    <p class="mf-result" id="mf-result" role="status" aria-live="polite" hidden></p>
+  </div>
+</aside>
+<script type="application/json" id="mf-config">{"set":"v13-s2","setLabel":"Meetings list filter and rows","mode":"compare","options":[{"id":"menu-pills","label":"A. Menu pills"},{"id":"project-rail","label":"B. Project rail"},{"id":"row-chips","label":"C. Row chips"}],"this":null,"status":"accepted","chosen":"menu-pills"}</script>
+<script>
+(function () {
+  var cfg;
+  try { cfg = JSON.parse(document.getElementById("mf-config").textContent); } catch (e) { return; }
+  if (!cfg || !cfg.options || !cfg.options.length) return;
+
+  var PREFIX = "Mockup feedback · ";
+  var CHANNEL = {
+    checking: "Checking whether a Claude session is listening.",
+    available: "A Claude session is listening. Sending wakes it.",
+    no_session: "No Claude session is listening. Reply in chat, or check again once the session is back.",
+    writers_only: "Only editors of this page can send to Claude. Reply in chat instead.",
+    off: "Sending to Claude is not offered here. Reply in chat instead.",
+    absent: "Sending works on the published page. Here, reply in chat instead.",
+    blocked: "Commenting from this page is turned off. Reply in chat instead."
+  };
+  var KNOWN = ["available", "writers_only", "no_session", "off"];
+
+  var bar = document.getElementById("mf-bar");
+  var titleEl = document.getElementById("mf-title");
+  var contextEl = document.getElementById("mf-context");
+  var toggleBtn = document.getElementById("mf-toggle");
+  var verdictEl = document.getElementById("mf-verdict");
+  var optionsEl = document.getElementById("mf-options");
+  var noteEl = document.getElementById("mf-note");
+  var actionsEl = document.getElementById("mf-actions");
+  var channelEl = document.getElementById("mf-channel");
+  var channelText = document.getElementById("mf-channel-text");
+  var recheckBtn = document.getElementById("mf-recheck");
+  var resultEl = document.getElementById("mf-result");
+
+  var comments = null;
+  var state = "checking";
+  var busy = false;
+  var sent = false;
+  var buttons = [];
+
+  function byId(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function label(id) { var o = byId(cfg.options, id); return o ? o.label : id; }
+  function root(id) { return document.querySelector('[data-mf-option="' + id + '"]'); }
+  function picked() {
+    if (cfg.mode !== "compare") return cfg.mode === "pick" ? cfg["this"] : cfg.options[0].id;
+    var r = optionsEl.querySelector("input:checked");
+    return r ? r.value : null;
+  }
+  function say(text, kind) {
+    resultEl.hidden = !text;
+    resultEl.textContent = text || "";
+    if (kind) resultEl.setAttribute("data-kind", kind);
+    else resultEl.removeAttribute("data-kind");
+  }
+  function clean(text) {
+    return text.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim();
+  }
+
+  // Header: the set, and where this page sits in it.
+  titleEl.textContent = cfg.setLabel;
+  if (cfg.mode === "pick") {
+    var others = [];
+    var position = 0;
+    for (var i = 0; i < cfg.options.length; i++) {
+      if (cfg.options[i].id === cfg["this"]) position = i + 1;
+      else others.push(cfg.options[i].label);
+    }
+    contextEl.textContent = "Option " + position + " of " + cfg.options.length + ": " + label(cfg["this"]) +
+      ". The others are on their own pages: " + others.join(", ") + ". Choosing here rules them out.";
+  } else if (cfg.mode === "compare") {
+    contextEl.textContent = cfg.options.length + " options on this page. Pick one.";
+  } else {
+    contextEl.textContent = label(cfg.options[0].id);
+  }
+
+  toggleBtn.addEventListener("click", function () {
+    var collapsed = bar.classList.toggle("mf-collapsed");
+    toggleBtn.textContent = collapsed ? "Show" : "Hide";
+    toggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  });
+
+  // A settled page shows its verdict and nothing to act on.
+  if (cfg.status !== "open") {
+    var verdict = {
+      accepted: cfg.mode === "compare" ? "Accepted: " + label(cfg.chosen) + "." : "Accepted.",
+      "not-chosen": "Not chosen.",
+      closed: "Closed. Choices on this page are no longer read."
+    }[cfg.status] || "Closed.";
+    verdictEl.textContent = verdict;
+    verdictEl.hidden = false;
+    noteEl.hidden = true;
+    channelEl.hidden = true;
+    if (cfg.mode === "compare" && cfg.status === "accepted" && root(cfg.chosen)) root(cfg.chosen).classList.add("mf-selected");
+    bar.hidden = false;
+    return;
+  }
+
+  // Compare: one chip per option, outlining its section when picked.
+  if (cfg.mode === "compare") {
+    var legend = document.createElement("legend");
+    legend.className = "mf-tag";
+    legend.textContent = "Options";
+    optionsEl.appendChild(legend);
+    cfg.options.forEach(function (o) {
+      var chip = document.createElement("label");
+      chip.className = "mf-chip";
+      var input = document.createElement("input");
+      input.type = "radio";
+      input.name = "mf-option";
+      input.id = "mf-option-" + o.id;
+      input.value = o.id;
+      input.addEventListener("change", function () {
+        var all = document.querySelectorAll("[data-mf-option]");
+        for (var k = 0; k < all.length; k++) all[k].classList.remove("mf-selected");
+        var el = root(o.id);
+        if (el) {
+          el.classList.add("mf-selected");
+          var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          el.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+        }
+        refresh();
+      });
+      chip.appendChild(input);
+      chip.appendChild(document.createTextNode(o.label));
+      optionsEl.appendChild(chip);
+    });
+    optionsEl.hidden = false;
+  }
+
+  // Actions per shape. needsNote: a change request must say what to change.
+  var ACTIONS = {
+    review: [
+      { action: "accept", text: "Looks right", primary: true },
+      { action: "revise", text: "Request changes", needsNote: true },
+      { action: "alternatives", text: "Show alternatives" }
+    ],
+    compare: [
+      { action: "choose", text: "Send choice", primary: true, needsPick: true },
+      { action: "none", text: "None of these", needsNote: true },
+      { action: "comment", text: "Comment on this option", needsPick: true }
+    ],
+    pick: [
+      { action: "choose", text: "Choose this one", primary: true },
+      { action: "revise", text: "Request changes", needsNote: true },
+      { action: "none", text: "None of these", needsNote: true }
+    ]
+  }[cfg.mode] || [];
+
+  ACTIONS.forEach(function (a) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "mf-btn" + (a.primary ? " mf-primary" : "");
+    b.id = "mf-" + a.action;
+    b.textContent = a.text;
+    b.addEventListener("click", function () {
+      if (a.action === "comment") compose();
+      else send(a);
+    });
+    actionsEl.appendChild(b);
+    buttons.push({ el: b, spec: a });
+  });
+
+  function render() {
+    channelEl.setAttribute("data-state", state);
+    channelText.textContent = CHANNEL[state] || CHANNEL.off;
+    recheckBtn.hidden = !comments || state === "available" || state === "checking" || state === "blocked";
+    var pick = picked();
+    buttons.forEach(function (b) {
+      if (b.spec.action === "comment") {
+        b.el.disabled = !comments || !pick;
+        b.el.hidden = !comments;
+        return;
+      }
+      b.el.disabled = busy || sent || state !== "available" || (b.spec.needsPick && !pick);
+    });
+    noteEl.disabled = sent;
+  }
+
+  function refresh() {
+    if (!comments || state === "blocked") { render(); return; }
+    comments.canSendToClaude().then(function (v) {
+      return KNOWN.indexOf(v) === -1 ? "off" : v;
+    }, function () {
+      return "off";
+    }).then(function (v) {
+      if (comments && state !== "blocked") state = v;
+      render();
+    });
+  }
+
+  function fail(err) {
+    var code = err && err.code;
+    if (code === "consent_required") {
+      say("Not sent. The page was not allowed to comment as you. Your note is kept.", "err");
+    } else if (code === "forbidden") {
+      state = "blocked";
+      say("Not sent. Commenting from this page is turned off.", "err");
+    } else if (code === "claude_unavailable") {
+      say("Not sent. No Claude session could receive it. Nothing was posted.", "err");
+      refresh();
+    } else if (code === "rate_limited") {
+      say("Not sent. Too many sends in a row. Wait a moment.", "err");
+    } else if (code === "invalid" || code === "transform_error") {
+      say("Not sent. The note has characters a comment cannot carry.", "err");
+    } else if (code === "not_granted" || code === "capability_disabled" || code === "capability_removed") {
+      comments = null;
+      state = "absent";
+      say("Not sent. This view cannot post comments from the page.", "err");
+    } else {
+      say("Not sent. Comments are unavailable right now. Try once more.", "err");
+    }
+  }
+
+  function send(spec) {
+    if (!comments || busy || sent) return;
+    var option = spec.action === "choose" || spec.action === "accept" || spec.action === "revise" ? picked() : null;
+    if (spec.needsPick && !option) { say("Pick an option first.", "err"); return; }
+    var note = clean(noteEl.value);
+    if (spec.needsNote && !note) {
+      say("Add a note saying what to change.", "err");
+      noteEl.focus();
+      return;
+    }
+    var text = PREFIX + cfg.set + " · " + spec.action + (option ? " " + option : "") + (note ? "\nNote: " + note : "");
+    var target = root(option || picked() || cfg.options[0].id) || bar.parentNode;
+    busy = true;
+    say("", null);
+    render();
+    comments.anchorFor(target).then(function (anchor) {
+      return comments.sendToClaude({ anchor: anchor, text: text });
+    }).then(function () {
+      sent = true;
+      say("Sent to Claude: " + spec.text.toLowerCase() + (option ? " (" + label(option) + ")" : "") +
+        ". Claude replies in the comment thread and updates this page.", "ok");
+    }, fail).then(function () {
+      busy = false;
+      render();
+    });
+  }
+
+  function compose() {
+    var option = picked();
+    var el = option && root(option);
+    if (!comments || !el) return;
+    comments.openComposer({ element: el }).then(function (r) {
+      if (r && r.opened) say("Comment box opened on " + label(option) + ". Write your comment and press Send to Claude.", "ok");
+    }, function (err) {
+      say(err && err.code === "rate_limited" ? "Too many tries in a row. Wait a moment." : "The comment box is unavailable here.", "err");
+    });
+  }
+
+  recheckBtn.addEventListener("click", refresh);
+  window.addEventListener("focus", refresh);
+  bar.hidden = false;
+  render();
+
+  var ready = window.claude && typeof window.claude.use === "function"
+    ? window.claude.use("comments")
+    : Promise.resolve(null);
+  ready.then(function (ns) { return ns; }, function () { return null; }).then(function (ns) {
+    comments = ns;
+    if (!ns) { state = "absent"; render(); return; }
+    refresh();
+  });
+})();
+</script>
+<!-- mockup-feedback:end -->

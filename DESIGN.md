@@ -10,7 +10,7 @@ Notes outside the marked region are yours: /design-language-update reads them as
 |---|---|
 | Classification | established |
 | Platforms | macOS |
-| Updated | 2026-11-25 10:06 UTC |
+| Updated | 2026-12-03 14:30 UTC |
 | Specimen | https://claude.ai/artifact/WwtdFm3B6EEUxCKMZ3b4PB |
 
 ### Visual Theme & Atmosphere
@@ -130,11 +130,11 @@ Source: user: 2026-11-13
 | other | Dialog | — | radius=radius.card; bg=color.card; shadow=shadow.dialog; scrim=color.scrim | user: 2026-11-13 |
 | other | Floating prompt | — | radius=radius.card; bg=color.card; border=color.line; shadow=shadow.dialog | user: 2026-11-16 |
 | other | Tile | Remote, In the room, App, App mark | radius=radius.field; bg=color.accent.soft; fg=color.accent | user: 2026-11-13 |
-| other | Chip | Plain, Active, Inactive, Warning, Test, Flag | radius=radius.pill; border=color.line; fg=color.text.secondary; flag=color.sidebar; flaglabel=color.text | user: 2026-11-16 |
+| other | Chip | Plain, Active, Inactive, Warning, Test, Flag, Add | radius=radius.pill; border=color.line; fg=color.text.secondary; flag=color.sidebar; flaglabel=color.text | user · pending v13 |
 | other | Switch | — | radius=radius.pill; on=color.accent; off=color.line; knob=color.white; shadow=shadow.knob | code: App/Design/DSToggleStyle.swift:5 |
 | other | Radio row | — | ring=color.accent; idle=color.text.tertiary | code: App/Design/RadioRow.swift:6 |
 | other | Stepper pill | — | radius=radius.pill; border=color.line; fg=color.text.secondary | code: App/Design/StepperPill.swift:5 |
-| other | Pill menu | — | radius=radius.pill; border=color.line | code: App/Design/PillMenu.swift:6 |
+| other | Pill menu | Set, Empty | radius=radius.pill; border=color.line; set=color.accent.soft; setlabel=color.accent; emptylabel=color.text.secondary | user · pending v13 |
 | other | Setting row | Row, Full width | border=color.line | code: App/Design/SettingRow.swift:4 |
 | other | Pane header | — | fg=color.text.secondary; border=color.line | code: App/Meeting/SpeakerColor.swift:15 |
 | other | Recording pill | — | radius=radius.pill; bg=color.recording.soft; bars=color.recording | code: App/Main/RecordingPill.swift:5 |
@@ -287,6 +287,8 @@ Source: user: 2026-11-13
 | 90 | radius.cell is 2px, for heat grid cells and the tops of chart bars | user | 2026-11-24 | active |
 | 91 | type.cloud.small is New York 400 at 13px / 18px, for the smallest words in the word cloud | user | 2026-11-24 | active |
 | 92 | While Settings shows, the sidebar hides the usage table as well as the stats block, so every Settings section fits at the 900 by 600 minimum | user | 2026-11-25 | active |
+| 93 | Chip gains an Add variant: a dashed color.line border, a color.text.secondary label and a leading plus, which opens an inline field | user | 2026-12-03 | pending v13 |
+| 94 | Pill menu gains a Set state (color.accent.soft fill, color.accent label, no border) for a menu holding a choice, an Empty state (dashed color.line border, color.text.secondary label) and an optional leading SF Symbol | user | 2026-12-03 | pending v13 |
 
 ### Drift
 
