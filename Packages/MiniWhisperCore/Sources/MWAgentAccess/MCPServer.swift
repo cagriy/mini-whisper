@@ -163,7 +163,13 @@ public struct MCPServer: Sendable {
         do {
             switch tool {
             case .listMeetings:
-                outcome = index().flatMap { json($0) }
+                // Arguments are optional here: none means no filter.
+                let arguments = try JSONDecoder().decode(
+                    MCP.Request<MCP.CallArguments<MCP.ListArguments>>.self, from: data
+                ).params?.arguments
+                outcome = index()
+                    .map { MeetingFilter.apply($0, project: arguments?.project?.value, tag: arguments?.tag?.value) }
+                    .flatMap { json($0) }
             case .getTranscript:
                 outcome = transcript(try arguments(MCP.IDArguments.self, in: data).id.value)
             case .getSummary:
@@ -294,8 +300,21 @@ private enum Tool: String, CaseIterable {
             MCP.Tool(
                 name: rawValue, title: "List meetings",
                 description: "Lists recorded meetings, newest first, as a JSON array: id, title, start and end, "
-                    + "duration in seconds, speaker count, whether a summary exists, and an excerpt.",
-                inputSchema: MCP.Schema(properties: [:], required: nil)
+                    + "duration in seconds, speaker count, whether a summary exists, an excerpt, and the "
+                    + "project and tags when set. Optionally only those of one project or with one tag.",
+                inputSchema: MCP.Schema(
+                    properties: [
+                        "project": MCP.Property(
+                            type: "string", description: "Only meetings filed under this project; ignores case.",
+                            maxLength: MCP.maximumStringLength
+                        ),
+                        "tag": MCP.Property(
+                            type: "string", description: "Only meetings carrying this tag; ignores case.",
+                            maxLength: MCP.maximumStringLength
+                        ),
+                    ],
+                    required: nil
+                )
             )
         case .getTranscript:
             MCP.Tool(
@@ -313,8 +332,9 @@ private enum Tool: String, CaseIterable {
         case .searchMeetings:
             MCP.Tool(
                 name: rawValue, title: "Search meetings",
-                description: "Finds text, ignoring case, in meeting titles, transcripts, notes and summaries. "
-                    + "Returns a JSON array with one hit per meeting, newest first, each with up to two snippets.",
+                description: "Finds text, ignoring case, in meeting titles, projects, tags, transcripts, notes and "
+                    + "summaries. Returns a JSON array with one hit per meeting, newest first, each with up to two "
+                    + "snippets and the project and tags that matched.",
                 inputSchema: MCP.Schema(
                     properties: [
                         "query": MCP.Property(

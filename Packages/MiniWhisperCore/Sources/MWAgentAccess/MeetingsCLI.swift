@@ -7,7 +7,7 @@ import MWSupport
 /// summary request for a meeting without one (planning decision 29).
 public struct MeetingsCLI: Sendable {
     private static let usage = """
-        usage: mini-whisper meetings list [--json]
+        usage: mini-whisper meetings list [--project <name>] [--tag <tag>] [--json]
                mini-whisper meetings transcript <id>
                mini-whisper meetings summary <id>
                mini-whisper meetings search <text> [--json]
@@ -43,8 +43,9 @@ public struct MeetingsCLI: Sendable {
 
         let result: Result<String, Failure>
         switch (command, operands.count) {
-        case ("list", 0):
-            result = list(json: json)
+        case ("list", _):
+            guard let filter = Self.listFilter(operands) else { return usageError(err) }
+            result = list(json: json, project: filter.project, tag: filter.tag)
         case ("transcript", 1) where !json:
             result = meeting(operands[0]).map {
                 MeetingMarkdown.transcript($0, generator: generator, timeZone: timeZone)
@@ -77,8 +78,21 @@ public struct MeetingsCLI: Sendable {
         return 2
     }
 
-    private func list(json: Bool) -> Result<String, Failure> {
-        index().flatMap { entries in
+    /// `--project <name>` and `--tag <tag>`, each at most once, in either order; nil on anything else.
+    private static func listFilter(_ operands: [String]) -> (project: String?, tag: String?)? {
+        var values: [String: String] = [:]
+        var rest = operands[...]
+        while let option = rest.popFirst() {
+            guard ["--project", "--tag"].contains(option), values[option] == nil,
+                  let value = rest.popFirst(), !["--project", "--tag", "--json"].contains(value)
+            else { return nil }
+            values[option] = value
+        }
+        return (values["--project"], values["--tag"])
+    }
+
+    private func list(json: Bool, project: String?, tag: String?) -> Result<String, Failure> {
+        index().map { MeetingFilter.apply($0, project: project, tag: tag) }.flatMap { entries in
             guard !json else { return encoded(entries) }
             let day = formatter("yyyy-MM-dd")
             let time = formatter("HH:mm")
@@ -98,10 +112,17 @@ public struct MeetingsCLI: Sendable {
             let hits = MeetingSearch().search(query, in: entries.compactMap { try? reader.load($0.id) })
             guard !json else { return encoded(hits) }
             let titles = Dictionary(entries.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+            let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
             let lines = hits.flatMap { hit in
                 let id = Self.idText(hit.meetingID)
-                guard !hit.snippets.isEmpty else { return ["\(id)  -  title  \(titles[hit.meetingID] ?? "")\n"] }
-                return hit.snippets.map { snippet in
+                var lines: [String] = []
+                if hit.snippets.isEmpty, let title = titles[hit.meetingID],
+                   title.range(of: needle, options: .caseInsensitive) != nil {
+                    lines.append("\(id)  -  title  \(title)\n")
+                }
+                if let project = hit.project { lines.append("\(id)  -  project  \(project)\n") }
+                lines += (hit.tags ?? []).map { "\(id)  -  tag  \($0)\n" }
+                return lines + hit.snippets.map { snippet in
                     let time = snippet.time.map(MeetingTime.format) ?? "-"
                     return "\(id)  \(time)  \(snippet.source.rawValue)  \(snippet.text)\n"
                 }

@@ -7,26 +7,6 @@ import Testing
 import MWAgentAccess
 import MWMeetings
 
-/// A reader over meetings held in memory; it has no write API to reach.
-private struct InMemoryReader: MeetingReading {
-    let meetings: [LoadedMeeting]
-
-    func index() throws -> [IndexEntry] {
-        meetings.map {
-            IndexEntry(
-                id: $0.meeting.id, title: $0.meeting.title, startedAt: $0.meeting.startedAt, endedAt: nil,
-                duration: 0, mode: .remote, app: nil, engine: .speechmaticsStandard, speakerCount: 1,
-                costUSD: 0, hasSummary: false, audioBytes: 0, excerpt: ""
-            )
-        }
-    }
-
-    func load(_ id: UUID) throws -> LoadedMeeting {
-        guard let loaded = meetings.first(where: { $0.meeting.id == id }) else { throw CocoaError(.fileNoSuchFile) }
-        return loaded
-    }
-}
-
 @Suite struct MCPServerTests {
     private let utc = TimeZone(identifier: "UTC")!
     private let generator = "Mini Whisper 0.6.0"
@@ -258,6 +238,93 @@ private struct InMemoryReader: MeetingReading {
         let all = try reader.index().map { try reader.load($0.id) }
         #expect(hits == MeetingSearch().search("build is green", in: all))
         #expect(hits.map(\.meetingID) == [SeededMeetings.standupID])
+    }
+
+    // MARK: Projects and tags
+
+    @Test func listMeetingsTakesOptionalProjectAndTag() throws {
+        let result = try result(server(InMemoryReader(meetings: [])), try request(3, "tools/list"))
+        let tools = try #require(result["tools"] as? [[String: Any]])
+        let list = try #require(tools.first { $0["name"] as? String == "list_meetings" })
+        let search = try #require(tools.first { $0["name"] as? String == "search_meetings" })
+
+        let schema = try #require(list["inputSchema"] as? [String: Any])
+        #expect(schema["required"] == nil)
+        let properties = try #require(schema["properties"] as? [String: [String: Any]])
+        #expect(Set(properties.keys) == ["project", "tag"])
+        for property in properties.values {
+            #expect(property["type"] as? String == "string")
+            #expect(property["maxLength"] as? Int == 10_000)
+            #expect(!(property["description"] as? String ?? "").isEmpty)
+        }
+        let listDescription = try #require(list["description"] as? String)
+        #expect(listDescription.contains("project"))
+        #expect(listDescription.contains("tags"))
+        let searchDescription = try #require(search["description"] as? String)
+        #expect(searchDescription.contains("projects"))
+        #expect(searchDescription.contains("tags"))
+    }
+
+    private func listed(_ server: MCPServer, _ arguments: [String: Any]) throws -> [UUID] {
+        let result = try call(server, "list_meetings", arguments)
+        #expect(!result.isError)
+        return try MeetingCoding.decoder().decode([IndexEntry].self, from: Data(result.text.utf8)).map(\.id)
+    }
+
+    @Test func listMeetingsFiltersAsTheCLIDoes() throws {
+        let server = server(FiledMeetings.reader())
+
+        #expect(try listed(server, [:]).count == 4)
+        #expect(try listed(server, ["project": "ALPHA"]) == [FiledMeetings.kickoffID, FiledMeetings.reviewID])
+        #expect(try listed(server, ["tag": "Budget"]) == [FiledMeetings.kickoffID, FiledMeetings.betaID])
+        #expect(try listed(server, ["project": "alpha", "tag": "budget"]) == [FiledMeetings.kickoffID])
+        #expect(try listed(server, ["project": "Gamma"]).isEmpty)
+    }
+
+    @Test func listMeetingsWithoutArgumentsListsAll() throws {
+        let server = server(FiledMeetings.reader())
+
+        let result = try self.result(server, try request(7, "tools/call", ["name": "list_meetings"]))
+
+        let content = try #require((result["content"] as? [[String: Any]])?.first?["text"] as? String)
+        let entries = try MeetingCoding.decoder().decode([IndexEntry].self, from: Data(content.utf8))
+        #expect(entries.count == 4)
+        #expect(entries.first?.project == "Alpha")
+        #expect(entries.first?.tags == ["budget", "hiring"])
+    }
+
+    @Test func listMeetingsRejectsOverlongAndMistypedFilters() throws {
+        let server = server(FiledMeetings.reader())
+        let long = String(repeating: "a", count: 10_001)
+
+        for arguments: [String: Any] in [["project": long], ["tag": long]] {
+            let line = try request(2, "tools/call", ["name": "list_meetings", "arguments": arguments])
+            #expect(try error(server, line)["code"] as? Int == -32602)
+        }
+        let mistyped = try call(server, "list_meetings", ["project": 5])
+        #expect(mistyped.isError)
+        #expect(mistyped.text.contains("list_meetings"))
+    }
+
+    @Test func searchMeetingsHitsCarryProjectAndTags() throws {
+        let result = try call(server(FiledMeetings.reader()), "search_meetings", ["query": "alpha"])
+
+        let hits = try JSONDecoder().decode([SearchHit].self, from: Data(result.text.utf8))
+        #expect(hits.map(\.project) == ["Alpha", "Alpha"])
+        let budget = try call(server(FiledMeetings.reader()), "search_meetings", ["query": "budget"])
+        #expect(try JSONDecoder().decode([SearchHit].self, from: Data(budget.text.utf8)).map(\.tags)
+            == [["budget"], ["budget"]])
+    }
+
+    @Test func listMeetingsLogsTheToolNameOnly() async throws {
+        let sink = CapturingLogSink()
+        let server = server(FiledMeetings.reader())
+
+        try await Log.withSinks(debug: true, sinks: [sink]) {
+            _ = try call(server, "list_meetings", ["project": "Alpha", "tag": "budget"])
+        }
+
+        #expect(sink.lines == ["INFO meeting mcp: tools/call list_meetings"])
     }
 
     @Test func searchMeetingsCapsLimitAt50() throws {

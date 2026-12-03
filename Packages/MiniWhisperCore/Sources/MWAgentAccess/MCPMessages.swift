@@ -126,6 +126,11 @@ enum MCP {
         let id: BoundedString
     }
 
+    struct ListArguments: Decodable {
+        let project: BoundedString?
+        let tag: BoundedString?
+    }
+
     struct SearchArguments: Decodable {
         let query: BoundedString
         let limit: Int?

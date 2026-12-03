@@ -18,7 +18,11 @@ import MWMeetings
     }
 
     private func run(_ arguments: [String], on seeded: SeededMeetings) -> Output {
-        let cli = MeetingsCLI(reader: seeded.store, generator: generator, timeZone: utc)
+        run(arguments, reader: seeded.store)
+    }
+
+    private func run(_ arguments: [String], reader: any MeetingReading) -> Output {
+        let cli = MeetingsCLI(reader: reader, generator: generator, timeZone: utc)
         var out = ""
         var err = ""
         let status = cli.run(arguments, out: { out += $0 }, err: { err += $0 })
@@ -140,6 +144,9 @@ import MWMeetings
     @Test(arguments: [
         ["frobnicate"], [], ["list", "extra"], ["transcript"], ["transcript", "b52e04a1", "x"],
         ["summary"], ["search"], ["search", "--json"], ["search", " "],
+        ["list", "--project"], ["list", "--tag"], ["list", "--project", "--json"], ["list", "--tag", "--project", "A"],
+        ["list", "--project", "A", "--project", "B"], ["list", "--tag", "a", "--tag", "b"],
+        ["list", "--colour", "red"], ["list", "--json", "--project", "A"], ["list", "Alpha"],
     ])
     func unknownSubcommandExits2WithUsage(_ arguments: [String]) async throws {
         let seeded = try await SeededMeetings()
@@ -148,7 +155,95 @@ import MWMeetings
 
         #expect(output.status == 2)
         #expect(output.out.isEmpty)
-        #expect(output.err.hasPrefix("usage: mini-whisper meetings list [--json]\n"))
+        #expect(output.err.hasPrefix("usage: mini-whisper meetings list [--project <name>] [--tag <tag>] [--json]\n"))
+    }
+
+    // MARK: Projects and tags
+
+    private func id(_ uuid: UUID) -> String { uuid.uuidString.lowercased() }
+
+    private func listedIDs(_ output: Output) -> [String] {
+        output.out.split(separator: "\n").map { String($0.prefix(36)) }
+    }
+
+    @Test func listFiltersByProjectIgnoringCase() {
+        let output = run(["list", "--project", "ALPHA"], reader: FiledMeetings.reader())
+
+        #expect(output.status == 0)
+        #expect(output.err.isEmpty)
+        #expect(output.out == """
+            \(id(FiledMeetings.kickoffID))  2026-11-09  11:30  00:00:00  Alpha kickoff
+            \(id(FiledMeetings.reviewID))  2026-11-09  11:20  00:00:00  Alpha review
+
+            """)
+    }
+
+    @Test func listFiltersByTagAfterLowercasing() {
+        let output = run(["list", "--tag", "Budget"], reader: FiledMeetings.reader())
+
+        #expect(listedIDs(output) == [id(FiledMeetings.kickoffID), id(FiledMeetings.betaID)])
+    }
+
+    @Test func projectAndTagCombineInEitherOrder() throws {
+        let reader = FiledMeetings.reader()
+
+        for arguments in [["--project", "alpha", "--tag", "budget"], ["--tag", "budget", "--project", "alpha"]] {
+            #expect(listedIDs(run(["list"] + arguments, reader: reader)) == [id(FiledMeetings.kickoffID)])
+            let json = run(["list"] + arguments + ["--json"], reader: reader)
+            let entries = try MeetingCoding.decoder().decode([IndexEntry].self, from: Data(json.out.utf8))
+            #expect(entries.map(\.id) == [FiledMeetings.kickoffID])
+        }
+    }
+
+    @Test func noMatchPrintsNothingAndExitsZero() {
+        let output = run(["list", "--project", "Gamma"], reader: FiledMeetings.reader())
+
+        #expect(output.status == 0)
+        #expect(output.out.isEmpty)
+        #expect(output.err.isEmpty)
+        #expect(run(["list", "--tag", "travel", "--json"], reader: FiledMeetings.reader()).out == "[]\n")
+    }
+
+    @Test func listJSONRowsCarryProjectAndTags() throws {
+        let output = run(["list", "--json"], reader: FiledMeetings.reader())
+
+        let rows = try #require(try JSONSerialization.jsonObject(with: Data(output.out.utf8)) as? [[String: Any]])
+        #expect(rows.count == 4)
+        #expect(rows[0]["project"] as? String == "Alpha")
+        #expect(rows[0]["tags"] as? [String] == ["budget", "hiring"])
+        #expect(rows[3]["project"] == nil)
+        #expect(rows[3]["tags"] == nil)
+    }
+
+    @Test func searchPrintsProjectAndTagLinesBeforeSnippets() {
+        let reader = FiledMeetings.reader()
+        let kickoff = id(FiledMeetings.kickoffID)
+        let review = id(FiledMeetings.reviewID)
+        let beta = id(FiledMeetings.betaID)
+
+        #expect(run(["search", "budget"], reader: reader).out == """
+            \(kickoff)  -  tag  budget
+            \(beta)  -  tag  budget
+            \(beta)  00:00:05  transcript  We reviewed the budget.
+
+            """)
+        #expect(run(["search", "alpha"], reader: reader).out == """
+            \(kickoff)  -  title  Alpha kickoff
+            \(kickoff)  -  project  Alpha
+            \(review)  -  title  Alpha review
+            \(review)  -  project  Alpha
+
+            """)
+    }
+
+    @Test func listLogsTheCommandNameOnly() async {
+        let sink = CapturingLogSink()
+
+        await Log.withSinks(debug: true, sinks: [sink]) {
+            _ = run(["list", "--project", "Alpha", "--tag", "budget"], reader: FiledMeetings.reader())
+        }
+
+        #expect(sink.lines == ["INFO meeting cli: list"])
     }
 
     @Test func everyCommandExitsZeroOnSuccess() async throws {
