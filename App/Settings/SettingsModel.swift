@@ -70,6 +70,7 @@ final class SettingsModel {
         /// Loads the bundled voice model; false when it cannot be loaded on this Mac.
         var prepareVoiceModel: @Sendable () async -> Bool = { true }
         var people = PeopleModel.Dependencies()
+        var projects = ProjectsModel.Dependencies()
         /// Injected so a test can run as a beta build (design v10 R8).
         var appVersion: String =
             Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
@@ -186,6 +187,7 @@ final class SettingsModel {
     let profiles: ProfilesEditorModel
     let corrections: CorrectionsEditorModel
     let people: PeopleModel
+    let projects: ProjectsModel
 
     /// The two prompt files, read when the Cleanup pane first appears.
     var cleanupPromptDraft = ""
@@ -218,6 +220,7 @@ final class SettingsModel {
             openCorrection: deps.openCorrection
         )
         people = PeopleModel(deps: deps.people)
+        projects = ProjectsModel(config: config, store: deps.store, deps: deps.projects)
         refreshKeys()
         for binding in BindingName.allCases {
             displays[binding] = Self.displayString(of: stored(binding))
@@ -229,6 +232,7 @@ final class SettingsModel {
     func refresh(from config: Config) {
         self.config = config
         vocabulary.replace(terms: config.vocabulary)
+        projects.refresh(from: config)
         corrections.refresh(config)
         profiles.setDefaultCleanup(config.cleanupEnabled)
     }

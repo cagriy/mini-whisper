@@ -2,7 +2,7 @@ import MWConfig
 import SwiftUI
 
 /// R20's Meetings section, as the overview mockup lays it out: engine, recording, speaker names,
-/// summary prompt, storage, then the command-line tool and the agents.
+/// summary prompt, projects, storage, then the command-line tool and the agents.
 struct MeetingsSection: View {
     @Bindable var model: SettingsModel
 
@@ -16,6 +16,7 @@ struct MeetingsSection: View {
             recording
             speakerNames
             summaryPrompt
+            ProjectsCard(model: model.projects)
             storage
             agents
         }
@@ -308,8 +309,8 @@ struct MeetingsSection: View {
             SettingRow(
                 "Command-line tool",
                 description: "Installs \(CommandLineToolInstaller.path), a small launcher for this app; macOS asks for an"
-                    + " administrator password if that folder needs one. Then mini-whisper meetings list |"
-                    + " transcript <id> | summary <id> | search <text> works in any terminal."
+                    + " administrator password if that folder needs one. Then mini-whisper meetings list [--project"
+                    + " <name>] [--tag <tag>] | transcript <id> | summary <id> | search <text> works in any terminal."
             ) {
                 HStack(spacing: DS.Space.s5) {
                     Text(model.toolStatus)

@@ -8,6 +8,8 @@ struct DSDialog: View {
     /// The filled button's title.
     let confirmTitle: String
     var cancelTitle = "Cancel"
+    /// Set for a destructive confirm: an outlined pill with its label in this colour, not filled.
+    var confirmTint: Color?
     let confirm: () -> Void
     let cancel: () -> Void
 
@@ -34,7 +36,7 @@ struct DSDialog: View {
                         .buttonStyle(.pill())
                         .keyboardShortcut(.cancelAction)
                     Button(confirmTitle, action: confirm)
-                        .buttonStyle(.pill(.primary))
+                        .buttonStyle(.pill(confirmTint == nil ? .primary : .secondary, tint: confirmTint))
                         .keyboardShortcut(.defaultAction)
                 }
                 .padding(.top, DS.Space.s5)

@@ -271,6 +271,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     if let people { try await matchLog.remove(people: people) } else { try await matchLog.removeAll() }
                 },
                 openMeetingsSettings: { [weak self] in self?.main?.model.settings.selection = .meetings }
+            ),
+            projects: ProjectsModel.Dependencies(
+                refiler: ProjectRefiler(
+                    refileOpen: { [weak self] in await self?.meetings?.refile(from: $0, to: $1) ?? [] },
+                    refileStored: { try await store.refile(project: $0, to: $1, skipping: $2) },
+                    updateConfig: { try await configStore.update($0) },
+                    changed: { [weak self] in self?.meetingChanged(usage: usage) }
+                ),
+                meetingCount: { name in
+                    ((try? store.index()) ?? []).filter { $0.project.map { ProjectName.same($0, name) } ?? false }.count
+                }
             )
         )
 

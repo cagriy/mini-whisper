@@ -87,6 +87,15 @@ struct MainView: View {
                 confirm: { Task { await model.settings.people.confirm() } },
                 cancel: model.settings.people.cancelConfirmation
             )
+        } else if let deletion = model.settings.projects.pendingDelete {
+            DSDialog(
+                title: deletion.title,
+                message: deletion.message,
+                confirmTitle: "Delete",
+                confirmTint: DS.Colors.recording,
+                confirm: { Task { await model.settings.projects.confirmDelete() } },
+                cancel: model.settings.projects.cancelDelete
+            )
         } else if model.settings.confirmingBetaChannel {
             DSDialog(
                 title: "Switch to beta versions?",
