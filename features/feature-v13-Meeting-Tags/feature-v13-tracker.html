@@ -966,7 +966,7 @@
         </span>
         <span class="step-label">Plan</span>
       </li>
-      <li class="step" data-stage="implement" data-state="pending">
+      <li class="step" data-stage="implement" data-state="complete">
         <span class="step-indicator" aria-hidden="true">
           <span class="step-check">&#10003;</span>
           <span class="step-number">4</span>
@@ -1381,16 +1381,51 @@
 
     <section class="panel" role="tabpanel"
              id="panel-implementation" aria-labelledby="tab-implementation" hidden>
-      <p class="section-timestamp">Awaiting /feature-implement</p>
+      <p class="section-timestamp">Updated 2026-12-03 18:00 UTC</p>
       <!-- usage:IMPLEMENTATION_USAGE_CHIP --><!-- /usage:IMPLEMENTATION_USAGE_CHIP -->
       <article class="panel-section">
         <h2 class="section-label">Highlights</h2>
-        <div class="bullets"><p class="empty">Not yet filled — pending /feature-implement.</p></div>
+        <div class="bullets"><ul><li>Stages completed: 15/15</li><li>Tests: core 1894/1894 (166 suites), app 672/672 (61 suites)</li><li>Design coverage: R1–R20 by automated tests; R21 (visual) pending a manual pass</li><li>Pre-existing failures excluded: None</li><li>Dead-code orphans removed: None (periphery: 0 new findings)</li><li>Deviations from plan: 15, all small, recorded in the plan</li><li>Pending human verification: live summary run (~$0.02) and the acceptance pass in light and dark</li><li>Parallelism: none (batch 1 demoted to serial)</li><li>Final stage commit: ed6f8b7</li></ul></div>
         <!-- usage:IMPLEMENTATION_USAGE --><!-- /usage:IMPLEMENTATION_USAGE -->
       </article>
       <article class="panel-section">
         <h2 class="section-label">Detail</h2>
-        <div class="prose"><p class="empty">Not yet filled — pending /feature-implement.</p></div>
+        <div class="prose"><h3>Stages completed</h3><ul>
+<li>Stage 1 — Project names and the project list in config — 3a6034b</li>
+<li>Stage 2 — Design components: Add chip, pill-menu states, entry popover — 5e66506</li>
+<li>Stage 3 — Tags and the meeting's filing — 17823e3</li>
+<li>Stage 4 — Index fields, the store sweep and the tag vocabulary — 1683714</li>
+<li>Stage 5 — Search and export carry project and tags — bb04aa8</li>
+<li>Stage 6 — Agent access: list filters and search lines — 0262989</li>
+<li>Stage 7 — Filing prompt, reply peel and the Summariser — ca0bc6e</li>
+<li>Stage 8 — Controller: filing on every summary — e4165f1</li>
+<li>Stage 9 — Controller: hand filing actions and the meeting-side refile — edcd64b</li>
+<li>Stage 10 — Meeting window model and coordinator — 61a9cc5</li>
+<li>Stage 11 — Meeting pages: project pill and filing row — 02ff34f</li>
+<li>Stage 12 — Settings › Meetings: the Projects card, rename and delete — 383099e</li>
+<li>Stage 13 — Meetings list: project and tag filter — 397edc3</li>
+<li>Stage 14 — Search page: matched project and tags — e1700e8</li>
+<li>Stage 15 — Live summary check and acceptance pass — ed6f8b7</li>
+</ul>
+<h3>Tests &amp; lint</h3><p>Core <code>swift test</code>: 1894 tests in 166 suites passed (baseline 1734/156). App <code>xcodebuild test</code>: 672 tests in 61 suites passed (baseline 619/58). No pre-existing failures. No linter, formatter or type checker configured beyond the compiler. Periphery: 330 findings before and after, none new.</p>
+<h3>Design coverage</h3><table><thead><tr><th>Req</th><th>Verified by</th></tr></thead><tbody>
+<tr><td>R1, R2, R4, R19</td><td>FilingPromptTests, FilingReplyTests, SummariserTests, MeetingControllerFilingTests</td></tr>
+<tr><td>R3</td><td>TagTextTests, FilingVocabularyTests, FilingReplyTests, MeetingControllerFilingTests</td></tr>
+<tr><td>R5, R6, R8, R9</td><td>MeetingFilingTests, MeetingControllerFilingTests, MeetingControllerFilingActionsTests, MeetingWindowModelTests</td></tr>
+<tr><td>R7</td><td>MeetingWindowModelTests, MeetingCoordinatorTests</td></tr>
+<tr><td>R10, R11</td><td>ProjectNameTests, ConfigProjectsTests, MeetingStoreTests, ProjectRefilerTests, ProjectsModelTests, MeetingCoordinatorTests</td></tr>
+<tr><td>R12</td><td>MeetingsListModelTests</td></tr>
+<tr><td>R13</td><td>MeetingSearchTests, MCPServerTests, MeetingsCLITests, SearchModelTests</td></tr>
+<tr><td>R14</td><td>MeetingMarkdownTests</td></tr>
+<tr><td>R15</td><td>MeetingsCLITests, MCPServerTests</td></tr>
+<tr><td>R16</td><td>MeetingModelTests, MeetingStoreTests, ConfigProjectsTests</td></tr>
+<tr><td>R17</td><td>MeetingControllerFilingTests, MeetingControllerFilingActionsTests, MeetingWindowModelTests</td></tr>
+<tr><td>R18</td><td>MeetingControllerFilingTests, MeetingControllerFilingActionsTests, MeetingsCLITests, MCPServerTests (log sinks)</td></tr>
+<tr><td>R20</td><td><code>Package.swift</code> unchanged; no new module imports (Stage 15)</td></tr>
+<tr><td>R21</td><td>Manual pass pending, light and dark, against both accepted mockups</td></tr>
+</tbody></table>
+<h3>Deviations from plan</h3><ul><li>Stage 6: shared <code>InMemoryReader.swift</code> test helper.</li><li>Stage 8: <code>FakeSummarizer.waitForCalls</code>; one Regenerate log-line assertion updated.</li><li>Stage 10: tags-in-use cached until the next <code>.filing</code>; + Tag hides tags already on the meeting; shared <code>sessions</code> and <code>action(of:)</code> helpers.</li><li>Stage 11: <code>StatusLine</code> gains a <code>Text</code> initialiser.</li><li>Stage 12: <code>DSDialog.confirmTint</code>; <code>MainView</code> presents the delete dialog; change hook fires after a failed sweep; singular copy for one meeting.</li><li>Stage 13: reload on config project change; spelling refresh; checked current choice; filter menus kept on an empty result; "No project" alone with no matches shows title and Reset only.</li><li>Stage 14: <code>Chip</code> gains an <code>AttributedString</code> initialiser.</li></ul>
+<h3>Notes</h3><ul><li>Pending: <code>MW_INTEGRATION=1 ANTHROPIC_API_KEY=… swift test --filter SummariserFilingLiveTests</code> and the acceptance checklist in the run summary.</li><li>Branch <code>main</code> is ahead of <code>origin/main</code>; nothing pushed.</li><li>The unit for Stages 7–9 was interrupted by a rate limit after Stage 8 and resumed for Stage 9.</li></ul></div>
       </article>
     </section>
 

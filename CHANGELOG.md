@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- Meeting projects and tags. The summary files each meeting under one of your projects, or
+  suggests a new one, and adds up to five tags, in the request that already writes the summary.
+  Change the project and tags on the meeting page; your edits survive Regenerate. Pick a project
+  before or during a meeting. Manage projects in Settings › Meetings › Projects.
+- Meetings list filter by project and tag; Search matches project names and tags; exported
+  Markdown carries `project:` and `tags:` in its front matter.
+
+### Changed
+
+- `mini-whisper meetings list` accepts `--project <name>` and `--tag <tag>`, and its `--json`
+  rows carry `project` and `tags`. The MCP `list_meetings` tool takes optional `project` and `tag`.
+
 ## [0.9.0b7] - 2026-12-02
 
 ### Changed
