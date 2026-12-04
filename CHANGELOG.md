@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0b9] - 2026-12-04
+
 ### Fixed
 
 - New project… and + Tag dropped the last character typed when confirmed with Return.
