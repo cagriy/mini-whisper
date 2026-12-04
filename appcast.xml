@@ -5,6 +5,17 @@
     <link>https://raw.githubusercontent.com/cagriy/mini-whisper/main/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Mini Whisper 0.9.0b9</title>
+      <sparkle:version>0.9.0b9</sparkle:version>
+      <sparkle:shortVersionString>0.9.0b9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;h3&gt;Fixed&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;New project… and + Tag dropped the last character typed when confirmed with Return.&lt;/li&gt;&lt;/ul&gt;</description>
+      <pubDate>Fri, 04 Dec 2026 10:13:34 +0000</pubDate>
+      <enclosure url="https://github.com/cagriy/mini-whisper/releases/download/v0.9.0b9/MiniWhisper-0.9.0b9-arm64.dmg" sparkle:edSignature="oteCXZH375E7jLTgI8uanIHelNqfx3IS4AsTMCzJ1kVrWrZGo5ef+qjvwqmFhvbJozzLWC7o4GoMANt7gMIZAw==" length="13590507" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Mini Whisper 0.9.0b8</title>
       <sparkle:version>0.9.0b8</sparkle:version>
       <sparkle:shortVersionString>0.9.0b8</sparkle:shortVersionString>
