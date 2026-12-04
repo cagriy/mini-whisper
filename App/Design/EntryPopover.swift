@@ -16,10 +16,20 @@ struct EntryPopover: ViewModifier {
     let prompt: String
     /// The most characters the field takes.
     let limit: Int
-    /// Read on every change of the draft.
-    let rows: [Row]
+    /// The rows for a draft. Built inside the popover from its own draft, so Return never runs a
+    /// row made from an earlier keystroke: a popover's content can lag its parent by an update.
+    let rows: @MainActor (String) -> [Row]
     /// Shown under the field in the warning colour, such as why the draft cannot be added.
-    var hint: String?
+    var hint: @MainActor (String) -> String? = { _ in nil }
+
+    /// Runs the highlighted row built from `draft`; false when there is none.
+    @discardableResult
+    static func submit(draft: String, highlighted: Int, rows: @MainActor (String) -> [Row]) -> Bool {
+        let current = rows(draft)
+        guard current.indices.contains(highlighted) else { return false }
+        current[highlighted].action()
+        return true
+    }
 
     func body(content: Content) -> some View {
         content.popover(isPresented: $isPresented, arrowEdge: .bottom) {
@@ -32,8 +42,8 @@ struct EntryPopover: ViewModifier {
         @Binding var draft: String
         let prompt: String
         let limit: Int
-        let rows: [Row]
-        let hint: String?
+        let rows: @MainActor (String) -> [Row]
+        let hint: @MainActor (String) -> String?
 
         @State private var highlighted = 0
         @FocusState private var focused: Bool
@@ -41,6 +51,7 @@ struct EntryPopover: ViewModifier {
         private static let width: CGFloat = 240
 
         var body: some View {
+            let rows = self.rows(draft)
             VStack(alignment: .leading, spacing: DS.Space.s3) {
                 TextField(prompt, text: $draft, prompt: Text(""))
                     .fieldPlaceholder(prompt, shown: draft.isEmpty)
@@ -54,7 +65,7 @@ struct EntryPopover: ViewModifier {
                         if draft.count > limit { draft = String(draft.prefix(limit)) }
                         highlighted = 0
                     }
-                if let hint {
+                if let hint = hint(draft) {
                     Text(hint)
                         .textStyle(.meta)
                         .foregroundStyle(DS.Colors.warn)
@@ -98,14 +109,14 @@ struct EntryPopover: ViewModifier {
         }
 
         private func move(by step: Int) -> KeyPress.Result {
-            guard !rows.isEmpty else { return .ignored }
-            highlighted = min(max(highlighted + step, 0), rows.count - 1)
+            let count = rows(draft).count
+            guard count > 0 else { return .ignored }
+            highlighted = min(max(highlighted + step, 0), count - 1)
             return .handled
         }
 
         private func runHighlighted() {
-            guard rows.indices.contains(highlighted) else { return }
-            rows[highlighted].action()
+            EntryPopover.submit(draft: draft, highlighted: highlighted, rows: rows)
         }
     }
 }
@@ -114,7 +125,8 @@ extension View {
     /// Shows an `EntryPopover` while `isPresented` is true.
     func entryPopover(
         isPresented: Binding<Bool>, draft: Binding<String>, prompt: String, limit: Int,
-        hint: String? = nil, rows: [EntryPopover.Row]
+        hint: @escaping @MainActor (String) -> String? = { _ in nil },
+        rows: @escaping @MainActor (String) -> [EntryPopover.Row]
     ) -> some View {
         modifier(EntryPopover(
             isPresented: isPresented, draft: draft, prompt: prompt, limit: limit, rows: rows, hint: hint

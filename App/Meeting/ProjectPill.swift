@@ -24,12 +24,12 @@ struct ProjectPill: View {
             }
             .entryPopover(
                 isPresented: $creating, draft: $draft, prompt: "Project name", limit: ProjectName.maximumLength,
-                rows: rows
+                rows: rows(for:)
             )
         }
     }
 
-    private var rows: [EntryPopover.Row] {
+    private func rows(for draft: String) -> [EntryPopover.Row] {
         guard let row = model.newProjectRow(for: draft) else { return [] }
         return [EntryPopover.Row(title: row.title) {
             creating = false

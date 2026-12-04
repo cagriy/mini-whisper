@@ -25,7 +25,7 @@ struct FilingRow: View {
                     })
                     .entryPopover(
                         isPresented: $addingTag, draft: $tagDraft, prompt: "Tag", limit: TagText.maximumLength,
-                        hint: model.tagHint(for: tagDraft), rows: tagRows
+                        hint: model.tagHint(for:), rows: tagRows(for:)
                     )
                 }
             }
@@ -40,8 +40,8 @@ struct FilingRow: View {
         }
     }
 
-    private var tagRows: [EntryPopover.Row] {
-        model.tagSuggestions(for: tagDraft).map { row in
+    private func tagRows(for draft: String) -> [EntryPopover.Row] {
+        model.tagSuggestions(for: draft).map { row in
             EntryPopover.Row(title: row.title, detail: row.detail) {
                 addingTag = false
                 actions.addTag(row.value)

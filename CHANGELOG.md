@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- New project… and + Tag dropped the last character typed when confirmed with Return.
+
 ## [0.9.0b8] - 2026-12-03
 
 ### Added
