@@ -1382,11 +1382,39 @@
     <section class="panel" role="tabpanel"
              id="panel-implementation" aria-labelledby="tab-implementation" hidden>
       <p class="section-timestamp">Updated 2026-12-03 18:00 UTC</p>
-      <!-- usage:IMPLEMENTATION_USAGE_CHIP --><!-- /usage:IMPLEMENTATION_USAGE_CHIP -->
+      <!-- usage:IMPLEMENTATION_USAGE_CHIP --><span class="chip usage">3h 07m 39s · 342,893 out · 169.9 tok/s · $29.34</span><!-- /usage:IMPLEMENTATION_USAGE_CHIP -->
       <article class="panel-section">
         <h2 class="section-label">Highlights</h2>
         <div class="bullets"><ul><li>Stages completed: 15/15</li><li>Tests: core 1894/1894 (166 suites), app 672/672 (61 suites)</li><li>Design coverage: R1–R20 by automated tests; R21 (visual) pending a manual pass</li><li>Pre-existing failures excluded: None</li><li>Dead-code orphans removed: None (periphery: 0 new findings)</li><li>Deviations from plan: 15, all small, recorded in the plan</li><li>Pending human verification: live summary run (~$0.02) and the acceptance pass in light and dark</li><li>Parallelism: none (batch 1 demoted to serial)</li><li>Final stage commit: ed6f8b7</li></ul></div>
-        <!-- usage:IMPLEMENTATION_USAGE --><!-- /usage:IMPLEMENTATION_USAGE -->
+        <!-- usage:IMPLEMENTATION_USAGE --><div class="usage-pair">
+<table class="usage">
+<thead><tr><th>Metric</th><th>Main</th><th>Subagents</th><th>Total</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="4">Time</td></tr>
+<tr><td>elapsed</td><td>—</td><td>—</td><td>3h 07m 39s</td></tr>
+<tr><td>run time</td><td>—</td><td>—</td><td>3h 07m 39s</td></tr>
+<tr class="grp"><td colspan="4">Requests</td></tr>
+<tr><td>model</td><td>80</td><td>311</td><td>391</td></tr>
+<tr><td>web_search</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>web_fetch</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="grp"><td colspan="4">Throughput</td></tr>
+<tr class="tp"><td>output tok/s</td><td>—</td><td>—</td><td>169.9</td></tr>
+</tbody>
+</table>
+<table class="usage">
+<thead><tr><th>Metric</th><th>Main</th><th>Subagents</th><th>Total</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="4">Tokens</td></tr>
+<tr><td>input_tokens</td><td>188</td><td>628</td><td>816</td></tr>
+<tr><td>output_tokens</td><td>44,830</td><td>298,063</td><td>342,893</td></tr>
+<tr class="sub"><td>thinking_tokens</td><td>6,198</td><td>79,870</td><td>86,068</td></tr>
+<tr><td>cache_write</td><td>364,159</td><td>1,242,512</td><td>1,606,671</td></tr>
+<tr class="sub"><td>ephemeral_1h</td><td>364,159</td><td>0</td><td>364,159</td></tr>
+<tr class="sub"><td>ephemeral_5m</td><td>0</td><td>1,242,512</td><td>1,242,512</td></tr>
+<tr><td>cache_read</td><td>16,610,978</td><td>50,158,861</td><td>66,769,839</td></tr>
+</tbody>
+</table>
+</div><!-- /usage:IMPLEMENTATION_USAGE -->
       </article>
       <article class="panel-section">
         <h2 class="section-label">Detail</h2>
@@ -1431,26 +1459,26 @@
 
     <section class="panel" role="tabpanel"
              id="panel-usage" aria-labelledby="tab-usage" hidden>
-      <!-- usage:CYCLE_USAGE --><p class="section-timestamp">3 of 4 stages · 3 runs</p>
-<span class="chip usage">$25.03 · 1h 03m 58s · 260,389 out</span>
+      <!-- usage:CYCLE_USAGE --><p class="section-timestamp">4 of 4 stages · 4 runs</p>
+<span class="chip usage">$54.37 · 4h 11m 37s · 603,282 out</span>
 <article class="panel-section">
 <h2 class="section-label">Cycle usage</h2>
 <div class="usage-scroll"><table class="usage">
 <thead><tr><th>Metric</th><th>Storm</th><th>Design</th><th>Plan</th><th>Implement</th><th>Total</th><th>Cost</th></tr></thead>
 <tbody>
 <tr class="grp"><td colspan="7">Tokens</td></tr>
-<tr><td>input</td><td>48</td><td>180</td><td>166</td><td>—</td><td>394</td><td>$0.00</td></tr>
-<tr><td>cache write 1h</td><td>71,477</td><td>458,049</td><td>30,826</td><td>—</td><td>560,352</td><td>$8.72</td></tr>
-<tr><td>cache write 5m</td><td>0</td><td>0</td><td>263,456</td><td>—</td><td>263,456</td><td>$1.32</td></tr>
-<tr><td>cache read</td><td>2,574,686</td><td>16,626,283</td><td>13,475,064</td><td>—</td><td>32,676,033</td><td>$6.54</td></tr>
-<tr><td>output</td><td>29,200</td><td>133,371</td><td>97,818</td><td>—</td><td>260,389</td><td>$8.46</td></tr>
-<tr class="sub"><td>thinking</td><td>11,317</td><td>58,272</td><td>29,213</td><td>—</td><td>98,802</td><td>—</td></tr>
-<tr><td>web searches</td><td>0</td><td>0</td><td>0</td><td>—</td><td>0</td><td>$0.00</td></tr>
-<tr class="tp"><td>cost</td><td>$2.83</td><td>$15.99</td><td>$6.22</td><td>—</td><td></td><td>$25.03</td></tr>
+<tr><td>input</td><td>48</td><td>180</td><td>166</td><td>816</td><td>1,210</td><td>$0.01</td></tr>
+<tr><td>cache write 1h</td><td>71,477</td><td>458,049</td><td>30,826</td><td>364,159</td><td>924,511</td><td>$11.63</td></tr>
+<tr><td>cache write 5m</td><td>0</td><td>0</td><td>263,456</td><td>1,242,512</td><td>1,505,968</td><td>$7.53</td></tr>
+<tr><td>cache read</td><td>2,574,686</td><td>16,626,283</td><td>13,475,064</td><td>66,769,839</td><td>99,445,872</td><td>$19.89</td></tr>
+<tr><td>output</td><td>29,200</td><td>133,371</td><td>97,818</td><td>342,893</td><td>603,282</td><td>$15.32</td></tr>
+<tr class="sub"><td>thinking</td><td>11,317</td><td>58,272</td><td>29,213</td><td>86,068</td><td>184,870</td><td>—</td></tr>
+<tr><td>web searches</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>$0.00</td></tr>
+<tr class="tp"><td>cost</td><td>$2.83</td><td>$15.99</td><td>$6.22</td><td>$29.34</td><td></td><td>$54.37</td></tr>
 <tr class="grp"><td colspan="7">Run</td></tr>
-<tr><td>model</td><td>fable-5-2</td><td>fable-5-2</td><td>opus-5-5</td><td>—</td><td></td><td></td></tr>
-<tr><td>runs</td><td>1</td><td>1</td><td>1</td><td>—</td><td>3</td><td></td></tr>
-<tr><td>elapsed</td><td>10m 33s</td><td>39m 26s</td><td>13m 59s</td><td>—</td><td>1h 03m 58s</td><td></td></tr>
+<tr><td>model</td><td>fable-5-2</td><td>fable-5-2</td><td>opus-5-5</td><td>opus-5-5</td><td></td><td></td></tr>
+<tr><td>runs</td><td>1</td><td>1</td><td>1</td><td>1</td><td>4</td><td></td></tr>
+<tr><td>elapsed</td><td>10m 33s</td><td>39m 26s</td><td>13m 59s</td><td>3h 07m 39s</td><td>4h 11m 37s</td><td></td></tr>
 </tbody>
 </table></div>
 <p class="usage-note">API list prices as of 2026-11-10, not subscription billing</p>
