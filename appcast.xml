@@ -5,6 +5,17 @@
     <link>https://raw.githubusercontent.com/cagriy/mini-whisper/main/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Mini Whisper 0.9.0b10</title>
+      <sparkle:version>0.9.0b10</sparkle:version>
+      <sparkle:shortVersionString>0.9.0b10</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;h3&gt;Fixed&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;A meeting summary could title an English meeting in Spanish, French or Italian. The summary request now names the transcript's language, and a title in another language is dropped.&lt;/li&gt;&lt;/ul&gt;</description>
+      <pubDate>Mon, 07 Dec 2026 11:22:12 +0000</pubDate>
+      <enclosure url="https://github.com/cagriy/mini-whisper/releases/download/v0.9.0b10/MiniWhisper-0.9.0b10-arm64.dmg" sparkle:edSignature="wltZEej1DtzA3ybtxxY3kdtsKImFf3ypAXGB+PT/ElqLQ4i7sh0ooxtUyL3JdbXRNE4F4rOq3IZIGxqaxixhAg==" length="13591321" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Mini Whisper 0.9.0b9</title>
       <sparkle:version>0.9.0b9</sparkle:version>
       <sparkle:shortVersionString>0.9.0b9</sparkle:shortVersionString>
