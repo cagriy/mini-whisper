@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A meeting summary could title an English meeting in Spanish, French or Italian. The summary
+  request now names the transcript's language, and a title in another language is dropped.
+
 ## [0.9.0b9] - 2026-12-04
 
 ### Fixed

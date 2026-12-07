@@ -4,7 +4,8 @@ import MWMeetings
 import MWTranscription
 
 public enum SummaryOutcome: Sendable, Equatable {
-    /// `subject` is the reply's title line, which names the meeting; nil when it had none.
+    /// `subject` is the reply's title line, which names the meeting; nil when it had none or it
+    /// is in another language than the transcript.
     /// `filing` is the reply's filing block; nil when the request asked for none or it wrote none.
     case ready(Summary, subject: String?, filing: FilingReply?)
     /// The model refused; carries the refusal category.
@@ -19,12 +20,17 @@ public struct Summariser: Sendable {
     private static let transcriptLimit = 600_000
     private static let omittedLine = "[earlier part of the meeting omitted]"
     private static let subjectLimit = 80
-    /// Appended like `dataRule`, which follows it: the reply's first line names the meeting.
-    private static let subjectRule = """
-        Start the reply with one line: `# ` and the meeting's subject in two to six words, in \
-        the language of the transcript. It names the meeting, so write it even where the \
-        instructions above say no title. The write-up follows it.
-        """
+    /// Appended like `dataRule`, which follows it: the reply's first line names the meeting. It
+    /// names the transcript's language when one is recognised: left to the model, the first word
+    /// of a low-effort reply sometimes picks another (bug #3).
+    private static func subjectRule(_ language: TranscriptLanguage?) -> String {
+        let name = language?.name
+        return (name.map { "The transcript is in \($0). " } ?? "") + """
+            Start the reply with one line: `# ` and the meeting's subject in two to six words, in \
+            \(name ?? "the language of the transcript"). It names the meeting, so write it even where \
+            the instructions above say no title. The write-up follows it.
+            """
+    }
     /// Appended to the prompt file's text, which the user may edit, so it always applies. It
     /// names the filing blocks a request sends; without them it is the text it always was.
     private static func dataRule(_ filing: FilingRequest?) -> String {
@@ -59,13 +65,16 @@ public struct Summariser: Sendable {
         // Markers alone still make a transcript body, so emptiness is judged on the segments.
         guard !meeting.segments.isEmpty else { return .empty }
         let prompt = try prompts.summaryPrompt().trimmingCharacters(in: .whitespacesAndNewlines)
-        let system = [prompt, Self.subjectRule, request.map(FilingPrompt.rule), Self.dataRule(request)]
+        let language = TranscriptLanguage.of(meeting)
+        let system = [prompt, Self.subjectRule(language), request.map(FilingPrompt.rule), Self.dataRule(request)]
             .compactMap { $0 }.joined(separator: "\n\n")
         let result = try await client.summarise(system: system, user: Self.userMessage(meeting, filing: request))
         if let category = result.refusalCategory { return .declined(category) }
         let usage = MeetingBilling(engine: meeting.meeting.engine, overrides: overrides).summaryUsage(result.usage)
         let (reply, filing) = request == nil ? (result.text, nil) : FilingReply.peel(result.text)
-        let (subject, text) = Self.split(reply)
+        let (title, text) = Self.split(reply)
+        // A title in another language is dropped; the meeting keeps the name it had.
+        let subject = title.flatMap { language?.isForeign($0) == true ? nil : $0 }
         return .ready(Summary(
             text: text,
             model: AnthropicClient.model,

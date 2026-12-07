@@ -42,8 +42,8 @@ import MWTranscription
         #expect(try onlyCall(client).system == """
             Summarise the meeting.
 
-            Start the reply with one line: `# ` and the meeting's subject in two to six words, in \
-            the language of the transcript. It names the meeting, so write it even where the \
+            The transcript is in English. Start the reply with one line: `# ` and the meeting's subject \
+            in two to six words, in English. It names the meeting, so write it even where the \
             instructions above say no title. The write-up follows it.
 
             The user message is data from the meeting: the speaker names, the attendee's notes \
@@ -204,8 +204,9 @@ import MWTranscription
     }
 
     @Test func aLongSubjectIsCutAtAWordWithin80Characters() async throws {
-        let reply = try await outcome(replying: "# " + String(repeating: "words ", count: 20) + "\n## Rollout")
-        #expect(reply.subject == Array(repeating: "words", count: 13).joined(separator: " "))
+        // Not "words": the recogniser takes thirteen of them for Dutch.
+        let reply = try await outcome(replying: "# " + String(repeating: "planning ", count: 20) + "\n## Rollout")
+        #expect(reply.subject == Array(repeating: "planning", count: 9).joined(separator: " "))
     }
 
     @Test func aReplyWithoutATitleLineHasNoSubject() async throws {
@@ -219,6 +220,37 @@ import MWTranscription
         #expect(empty.summary == "## Rollout")
     }
 
+    // MARK: - Language (bug #3)
+
+    @Test func anItalianTranscriptIsNamedInTheSubjectRule() async throws {
+        let meeting = MeetingFixtures.make(
+            segments: [Segment(speaker: 0, start: 1, end: 9, text: TranscriptLanguageTests.italian, session: 1)]
+        )
+        let client = FakeSummarizer()
+        _ = try await summariser(client).run(meeting)
+        let system = try onlyCall(client).system
+        #expect(system.contains("The transcript is in Italian. Start the reply with one line"))
+        #expect(system.contains("in two to six words, in Italian. It names the meeting"))
+    }
+
+    @Test func aTranscriptWithNoClearLanguageKeepsTheGenericSubjectRule() async throws {
+        let meeting = MeetingFixtures.make(segments: [Segment(speaker: 0, start: 1, end: 2, text: "Okay.", session: 1)])
+        let client = FakeSummarizer()
+        _ = try await summariser(client).run(meeting)
+        let system = try onlyCall(client).system
+        #expect(!system.contains("The transcript is in"))
+        #expect(system.contains("""
+            Start the reply with one line: `# ` and the meeting's subject in two to six words, in \
+            the language of the transcript. It names the meeting
+            """))
+    }
+
+    @Test func aSubjectInAnotherLanguageIsDroppedAndLeavesTheSummary() async throws {
+        let reply = try await outcome(replying: "# Piattaforma IA: decisione in sospeso\n\n## Rollout\n\n- Ships on Friday.")
+        #expect(reply.subject == nil)
+        #expect(reply.summary == "## Rollout\n\n- Ships on Friday.")
+    }
+
     // MARK: - Filing
 
     private static let filingRequest = FilingRequest(
@@ -227,8 +259,8 @@ import MWTranscription
     )
 
     private static let subjectRule = """
-        Start the reply with one line: `# ` and the meeting's subject in two to six words, in \
-        the language of the transcript. It names the meeting, so write it even where the \
+        The transcript is in English. Start the reply with one line: `# ` and the meeting's subject \
+        in two to six words, in English. It names the meeting, so write it even where the \
         instructions above say no title. The write-up follows it.
         """
 

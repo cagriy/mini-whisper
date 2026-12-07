@@ -1120,7 +1120,7 @@
 
     <section class="panel" role="tabpanel"
              id="panel-issues" aria-labelledby="tab-issues" hidden>
-      <p class="section-timestamp"><!-- ISSUES_AT:START -->Updated 2026-11-24 13:49 UTC<!-- ISSUES_AT:END --></p>
+      <p class="section-timestamp"><!-- ISSUES_AT:START -->Updated 2026-12-07 11:01 UTC<!-- ISSUES_AT:END --></p>
 
       <div class="issue-filter" role="group" aria-label="Filter issues by status">
         <button type="button" class="issue-tab" data-status="open" aria-pressed="true">
@@ -1174,13 +1174,32 @@
 
       <div class="issue-list" data-status="closed" hidden>
         <!-- ISSUES_CLOSED:START -->
-<p class="empty">No closed issues.</p>
+<details class="issue" data-status="closed">
+  <summary class="issue-summary">
+    <span class="issue-number">#3</span>
+    <span class="issue-title">Meeting title generated in wrong language for English transcript</span>
+    <span class="issue-sev sev-medium">medium</span>
+    <span class="issue-date">2026-12-07</span>
+  </summary>
+  <div class="issue-body prose">
+    <h3>Description</h3>
+    <p>A meeting with an English transcript got a generated title in Italian. Seen three times in the ~25 summaries since auto-titles shipped:</p><ul><li>19 Nov 14:31 — Spanish title "Plataforma de IA: ruta a producción"; the summary kept a Spanish <code>##</code> heading and a "Correction: the write-up follows below in English." note.</li><li>2 Dec 09:14 — French title "Plateforme ACE, base de connaissances"; the summary kept a "Correction: …" note and a second <code># ACE Platform and Knowledge Base</code> title.</li><li>7 Dec 09:15 — Italian title (renamed by hand to "AI Platform Planning"); the summary opens "Note: the transcript is in English, so the write-up is in English; the title line is therefore corrected below."</li></ul><p>None of the transcripts contains non-English text.</p>
+    <h3>Expected behaviour</h3>
+    <p>Title and write-up are in the transcript's language (here English), with no correction notes.</p>
+    <h3>Steps to reproduce</h3>
+    <p>Intermittent; no deterministic repro.</p><ol><li>Record an English meeting (all three cases were Defra / AI-platform meetings, AssemblyAI or Windows App/Herdr sources).</li><li>Let the summary run on stop.</li><li>Occasionally the <code># </code> title line comes back in Spanish, French or Italian.</li></ol>
+    <h3>Triage</h3>
+    <p><strong>Summary of understanding:</strong> The summary request asks for the title and write-up "in the language of the transcript" without naming it; the model, at low effort, sometimes picks a Romance language for the first line, then notices and adds a correction note.</p><p><strong>Probable affected area:</strong> <code>Packages/MiniWhisperCore/Sources/MWMeetingPipeline/Summariser.swift:23</code> (<code>subjectRule</code>), <code>Packages/MiniWhisperCore/Sources/MWMeetingPipeline/FilingPrompt.swift:23</code> (<code>tagRule</code>, "whatever the transcript's language"), the user's <code>summary_prompt.txt</code> ("Answer in the language of the transcript"), <code>Packages/MiniWhisperCore/Sources/MWTranscription/AnthropicClient.swift:30</code> (<code>effort = "low"</code>). Likely.</p><p><strong>Initial hypothesis:</strong> The request never states the transcript's language, and three instructions stress that it may not be English. The <code># subject</code> line is the reply's first output, so the language is chosen before the model has settled what the transcript is in.</p><p><strong>Suggested next steps:</strong></p><ul><li>Detect the transcript language on device (<code>NLLanguageRecognizer</code>) and name it in the code-owned rules.</li><li>Drop a subject whose detected language disagrees with the transcript's, keeping the default title.</li></ul>
+    <h3>Resolution</h3>
+    <ul><li><strong>Resolved:</strong> 2026-12-07</li><li><strong>Root cause:</strong> <code>Summariser.subjectRule</code> (<code>Packages/MiniWhisperCore/Sources/MWMeetingPipeline/Summariser.swift:23</code>) and the prompt file asked for the title "in the language of the transcript" without naming it; the <code># </code> title is the first line of a low-effort reply, so the model sometimes committed to Spanish, French or Italian before noticing, then wrote a correction note. The three transcripts recognise as English at ≥ 0.99 and hold no non-English segment.</li><li><strong>Fix:</strong> new <code>TranscriptLanguage</code> (<code>Sources/MWMeetingPipeline/TranscriptLanguage.swift</code>, NaturalLanguage) recognises the segments' language at ≥ 0.7 confidence; <code>Summariser</code> opens the subject rule with "The transcript is in &lt;Language&gt;." and asks for the title in it, keeping the generic wording when no language is clear, and drops a title recognised at ≥ 0.9 as another language.</li><li><strong>Verification:</strong> <code>TranscriptLanguageTests</code> (English and Italian recognised, too little text unnamed, the three bad titles foreign, uncertain English titles not); <code>SummariserTests</code> <code>anItalianTranscriptIsNamedInTheSubjectRule</code>, <code>aTranscriptWithNoClearLanguageKeepsTheGenericSubjectRule</code>, <code>aSubjectInAnotherLanguageIsDroppedAndLeavesTheSummary</code>, plus the updated system-text tests. Full <code>swift test</code> and app <code>xcodebuild test</code> green. The model-side effect is probabilistic and shows only over later meetings.</li></ul><p><strong>Lessons learned:</strong></p><ul><li>An instruction that refers to a property of the input ("the language of the transcript") without stating it leaves the model to settle it at the first token; state facts the code can compute.</li><li><code>NLLanguageRecognizer</code> is unreliable on short or repetitive strings ("words" ×13 reads as Dutch 0.96), so a title check needs a high threshold calibrated on real titles.</li></ul>
+  </div>
+</details>
 <!-- ISSUES_CLOSED:END -->
       </div>
     </section>
 
     <footer class="feature-footer">
-      Generated 2026-11-24
+      Generated 2026-12-07
     </footer>
   </main>
 
