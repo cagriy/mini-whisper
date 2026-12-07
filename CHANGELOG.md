@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0b10] - 2026-12-07
+
 ### Fixed
 
 - A meeting summary could title an English meeting in Spanish, French or Italian. The summary
