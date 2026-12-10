@@ -738,3 +738,8 @@ None — plan matches design v14 exactly.
   - The turn pauses while the pointer is over a node, as in the mockup, not anywhere over the canvas, so the turn after a drag's end is seen while the pointer stays on the graph. A drag stops the turn where it is and folds its angle into the camera; a change in 3D holds the turn until it has played, then resumes it.
   - In 3D a change keeps the turn and tilt the graph has; a switch to 2D unwinds the turn the shorter way. A drag in 2D does nothing.
   - API beyond the plan's names: `GraphScene.Target`, `Placement`, `Motion` (`none` for a return or a new size, `opening`, `change`), `Frame` (nodes in draw order, links, camera, orbit, depth), `camera(three:width:)`, `hover`, `drag`, `dragEnded`, `setReduceMotion`. A figure's opening opacity follows its eased glide; leaving figures and links fade over the change's duration and curve.
+- **Stage 20.**
+  - Esc goes through a new `MainWindowModel.cancelOperation()` (a hotkey capture's cancel, then `graph.back()` while Graph shows), so the rule is tested; `MainWindowController`'s `onCancel` calls it.
+  - Meetings', Timeline's and Graph's empty states share a new `App/Design/EmptyState` (the cloud-and-pulse mark, title, message, an optional action); `MeetingsPage.swift` and `TimelinePage.swift` lose their private copies. Texts unchanged.
+  - The range switch shows whenever the page has content, and in the empty state while the range is not All time, so an empty range can be left; the mockup hides it on an empty library.
+  - `MainWindowModelTests` also cover the config reaching the graph's switches, Esc on and off Graph, and entering Settings surveying Tag older meetings (handed forward from Stage 16).
