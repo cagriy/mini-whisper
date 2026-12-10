@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0b11] - 2026-12-10
+
 ### Fixed
 
 - Scrolling up in a live meeting's transcript no longer jumps back to the newest line. The
