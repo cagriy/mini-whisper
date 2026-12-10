@@ -36,11 +36,11 @@ On first launch Mini Whisper asks for:
 
 ## The window
 
-**Meetings…**, **Dictations…**, **Timeline…** and **Settings...** in the menu bar open one window
-at that page. Its sidebar holds search (⌘F), Start Meeting (⌘N), Meetings (⌘1), Dictations (⌘2),
-Timeline (⌘3), Settings (⌘,), the last 30 days' statistics and a usage table: tokens, audio time
-and cost for today and this month. ⌘W or the close button hides the window; a recording carries
-on. The window reopens at the size and place you left it.
+**Meetings…**, **Dictations…**, **Timeline…**, **Graph…** and **Settings...** in the menu bar open
+one window at that page. Its sidebar holds search (⌘F), Start Meeting (⌘N), Meetings (⌘1),
+Dictations (⌘2), Timeline (⌘3), Graph (⌘4), Settings (⌘,), the last 30 days' statistics and a
+usage table: tokens, audio time and cost for today and this month. ⌘W or the close button hides
+the window; a recording carries on. The window reopens at the size and place you left it.
 
 - **Search** covers meeting titles, transcripts, notes and summaries, and stored dictations, in
   one list. A meeting result opens the meeting, a dictation result its Dictations row. Esc
@@ -50,6 +50,15 @@ on. The window reopens at the size and place you left it.
   deletes them all.
 - **Timeline** shows your totals, the year, weekly rhythm, talk share, estimated spend,
   dictation, records and milestones. A record opens its meeting.
+- **Graph** shows the people, projects and tags you meet most, joined by the meetings they
+  share, in 2D or 3D, over all time, the last 12 months or the last 90 days. Click one to see its
+  strongest links and its meetings; a meeting opens, and Back or Esc steps back. **Rising and
+  fading** lists what gained or lost share of your meetings in the last 30 days against the 30
+  before. **Words** is a cloud of the nouns heard most in the range, 20 to 100 of them, people's
+  names left out; a word opens Search. People are named speakers other than you; projects and
+  tags are those the summary files each meeting under (Settings → Meetings → Projects). Meetings
+  summarised before filing existed have neither: Settings → Meetings → **Tag Older Meetings…**
+  files them, one request each, after showing the estimated cost.
 - **Last 30 days**, above the usage table: meetings, time recorded, dictations, typing saved,
   words, a trend of hours recorded and the all-time totals. A click opens Timeline. The handle on
   the table's top line folds it, and it stays folded across launches. It hides while Settings is
@@ -220,14 +229,20 @@ mini-whisper meetings list [--json]
 mini-whisper meetings transcript <id>    # the Markdown Export writes
 mini-whisper meetings summary <id>
 mini-whisper meetings search <text> [--json]
+mini-whisper meetings graph [--range all|12m|90d] [--focus <name-or-id>]
 ```
 
 `<id>` is a meeting's UUID or at least its first 8 hex characters. A bad or unknown id, or a
 summary that does not exist, exits 2.
 
+`graph` prints JSON: every person, project and tag in the range with its meeting count, every
+link with the number of meetings both share, and Rising and fading; no words. `--focus` names a node, by
+name or by an id from an earlier result, and adds its links' and its own meeting ids. A name
+that matches nothing or several nodes exits 2.
+
 `mini-whisper mcp` is a stdio MCP server (MCP 2025-06-18, 2025-11-25 and 2026-07-28) with the
-read-only tools `list_meetings`, `search_meetings`, `get_transcript` and `get_summary`. Add it
-to Claude Code:
+read-only tools `list_meetings`, `search_meetings`, `get_transcript`, `get_summary` and
+`get_graph`. Add it to Claude Code:
 
 ```sh
 claude mcp add --transport stdio mini-whisper -- mini-whisper mcp
@@ -271,19 +286,28 @@ summarised like any meeting and marked TEST on the Meetings page.
 - Meetings, with their audio unless **Keep meeting audio** is off, are stored **locally
   only**, in `~/.config/mini-whisper/meetings/` (folders 0700, files 0600), until you delete
   them. They are not part of dictation history. An agent connected to the MCP server can
-  read every meeting except test calls.
+  read every meeting except test calls, and through `graph` and `get_graph` the people,
+  projects and tags in them.
 - With **Remember voices** on, voiceprints (this Mac) or Speechmatics identifiers of the people
   you name, never audio, are stored **locally** in `~/.config/mini-whisper/voices.json`, each
   meeting's `voices.json` and `voice-matches.jsonl` (0600). Voiceprints never leave the Mac;
   identifiers go back only to Speechmatics, under an opaque label, never a name. Settings →
   People → Forget, or Forget everyone, deletes them. The MCP server and command line never see
-  them.
+  them; `graph` and `get_graph` read only the names.
 - Statistics are numbers only: counts, lengths, word counts and estimated costs, plus which app
   each dictation went to; never text, titles or names of people. They are stored **locally
   only**, in `~/.config/mini-whisper/stats/` (folder 0700, files 0600): a dictation's figures for
   13 months whatever the history setting, everything else until Settings → Statistics →
   **Reset Statistics** erases the record and rebuilds it from the meetings and dictations still
   stored.
+- The word cloud's counts, each kept meeting's most frequent nouns, are stored **locally
+  only**, in `~/.config/mini-whisper/word-counts.json` (0600). Deleting a meeting removes its
+  entry; **Reset Statistics** clears the file and rebuilds it. The command line and MCP server
+  never read it.
+- The Graph page is built on this Mac from the meetings you keep and sends nothing. **Tag Older
+  Meetings…** is its one step that does: after you confirm, each older meeting's title and
+  summary, your project names and hints, and the tags in use go to Anthropic, one request a
+  meeting.
 - There is no telemetry or analytics of any kind.
 
 ## Development

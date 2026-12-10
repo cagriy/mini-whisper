@@ -100,7 +100,7 @@ Mini Whisper gains a numbers-only record of its user's meetings, dictation and e
 
 ### Architecture / components
 
-One new core module, `MWStats`, holds every rule. It depends on `MWMeetings`, `MWUsage`, `MWHistory`, `MWConfig` and `MWSupport`, and, for `PeopleStats`, on `MWVoices` (`Person` and its `aliases`) and `MWNaming` (`NameFold`, the case-and-diacritic fold). `MWPipeline`, `MWMeetingPipeline` and `MWTestSupport` gain a dependency on it. Nothing in `MWStats` imports AppKit or SwiftUI.
+One new core module, `MWStats`, holds every rule. It depends on `MWMeetings`, `MWUsage`, `MWHistory`, `MWConfig` and `MWSupport`, and, for `PeopleStats`, on `MWGraph` (`PersonIndex`, v14's people rule, which resolves `Person.aliases` and folds case and diacritics). `MWPipeline`, `MWMeetingPipeline` and `MWTestSupport` gain a dependency on it. Nothing in `MWStats` imports AppKit or SwiftUI.
 
 | Component (file in `Sources/MWStats/`) | Responsibility | Depends on |
 |---|---|---|
@@ -118,7 +118,7 @@ One new core module, `MWStats`, holds every rule. It depends on `MWMeetings`, `M
 | `WordCloud.swift` | Pure: the cloud from cached entries and names to leave out. Moved to v14 | — |
 | `TimelineStats.swift` | Pure: the page's report from a snapshot | StatsRows |
 | `Milestones.swift`, `Streaks.swift` | Pure: ladders, dated milestones, streaks | StatsRows |
-| `PeopleStats.swift` | Pure: people from kept meetings and their rows | MWMeetings, MWVoices, MWNaming |
+| `PeopleStats.swift` | Pure: people from kept meetings and their rows | MWMeetings, MWGraph |
 | `SidebarStats.swift` | Pure: the block's figures and trend | StatsRows |
 | `StatFormat.swift` | Pure: number, duration and money text | — |
 

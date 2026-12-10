@@ -10,7 +10,7 @@ v11 adds a numbers-only record of meetings, dictation and spend under `~/.config
 
 - **Phase A, the record (Stages 1–11).** Stage 1 creates the `MWStats` module, its registrations and its seams. Stage 2 makes every usage state its purpose. Stages 3–7 build the store, the meeting-file reads, the seed, the meeting figures and the reconciler, bottom-up and partly in parallel. Stages 8–10 wire capture into dictation and meetings and start the record at launch. Stage 11 adds Settings › Statistics with Reset and the truthful History row.
 - **Phase B, the block and the page (Stages 12–21).** Stage 12 adds the two config keys and the Typing speed row. Stages 13–15 and 17 build the pure figures: formats, the sidebar summary, streaks and milestones, and the Timeline report for panels 1–5, 7, 8 and 10. Stage 16 adds the DS tokens and chart components beside them. Stages 18–20 add the Timeline model, the page and its navigation. Stage 21 adds the sidebar block.
-- **Phase C, People, Words, Quality (Stages 22–27).** People (Stage 22), the word tally and cloud (23) and the word cache (24) come first. The report's last three panels (25) and the app wiring of word counts (26) follow, then the panels themselves (27).
+- **Phase C, People and Quality (Stages 22, 25 and 27).** People (Stage 22) comes first, on v14's `PersonIndex`, then the report's last two panels (25) and the panels themselves (27). The word tally, cloud and cache and their app wiring (Stages 23, 24 and 26) moved to v14, with the Words panel: [plan v14](../feature-v14-Graph/feature-plan-v14-Graph.md) Stages 11–13 build them and the Graph page shows the cloud.
 
 Every numbered requirement R1–R36 maps to at least one stage below, and every §5 component has a stage that creates or changes it.
 
@@ -80,13 +80,13 @@ Read the `✔/✘ Test run with N tests…` lines, not the XCTest `Executed 0 te
 | R9: Under 60 s kept but not counted; test calls excluded; history clearing and retention 0 leave numbers | Stage 3, Stage 5, Stage 7, Stage 8, Stage 13, Stage 15, Stage 17, Stage 25 |
 | R10: Seed from history, current-month unsplit cost and earlier months' meeting costs; idempotent; no overlap | Stage 5, Stage 8 |
 | R11: A crash leaves at most one torn line, skipped and dropped; no row written twice | Stage 1, Stage 3 |
-| R12: Reset erases the record and word counts, reseeds, sets `since` | Stage 5, Stage 11, Stage 26 |
+| R12: Reset erases the record and word counts, reseeds, sets `since` | Stage 5, Stage 11; word counts moved to v14 (its Stage 13) |
 | R13: `meeting.json` stores UTC offset, transcript delay stats and summary wait | Stage 4, Stage 9 |
-| R14: `word-counts.json` for kept meetings, added at stop and launch, removed on delete | Stage 23, Stage 24, Stage 26 |
-| R15: No failure in the record, reconcile or word counts fails a dictation, meeting or summary | Stage 3, Stage 7, Stage 8, Stage 9, Stage 10, Stage 24 |
+| R14: `word-counts.json` for kept meetings, added at stop and launch, removed on delete | Moved to v14 (its Stages 11–13) |
+| R15: No failure in the record, reconcile or word counts fails a dictation, meeting or summary | Stage 3, Stage 7, Stage 8, Stage 9, Stage 10; word counts moved to v14 (its Stage 12) |
 | R16: Timeline destination, sidebar row with ⌘3, menu row, back pill "Timeline" | Stage 20 |
 | R17: Empty state, progress line from five meetings, panels | Stage 18, Stage 19 |
-| R18: Panels in order, each at its threshold | Stage 15, Stage 17, Stage 19, Stage 25, Stage 27 |
+| R18: Panels in order, each at its threshold | Stage 15, Stage 17, Stage 19, Stage 25, Stage 27; Words (panel 9) moved to v14 |
 | R19: A kept record opens its meeting; a deleted one shows its date and "Deleted meeting" | Stage 17, Stage 18, Stage 19 |
 | R20: Every cost labelled an estimate | Stage 19 |
 | R21: Panels play once on first view; Reduce Motion; a return restores and plays nothing | Stage 16, Stage 18, Stage 19, Stage 20 |
@@ -95,16 +95,16 @@ Read the `✔/✘ Test run with N tests…` lines, not the XCTest `Executed 0 te
 | R24: Fold handle on the usage table's hairline; persisted; starts unfolded | Stage 12, Stage 21 |
 | R25: Block hidden in Settings and until data; drops trend, then hides, when short | Stage 13, Stage 21 |
 | R26: Block refreshes after each recorded row and when the window comes forward | Stage 3, Stage 21 |
-| R27: Settings › Statistics after People: Typing speed, Reset, the "what is kept" line | Stage 11, Stage 12, Stage 26 |
+| R27: Settings › Statistics after People: Typing speed, Reset, the "what is kept" line | Stage 11, Stage 12; the line's word-count sentence moved to v14 (its Stage 13) |
 | R28: Typing speed 10–120 in steps of 5, default 40, drives every "saved typing" figure | Stage 12, Stage 13, Stage 17 |
 | R29: Reset asks in the in-window dialog first | Stage 11 |
 | R30: History row text and the footnote under the card | Stage 11 |
-| R31: macOS 14, arm64, Swift 6 strict; no new dependency; shape charts; NaturalLanguage | Stage 1, Stage 16, Stage 23 (and every stage's DoD) |
+| R31: macOS 14, arm64, Swift 6 strict; no new dependency; shape charts; NaturalLanguage | Stage 1, Stage 16 (and every stage's DoD); NaturalLanguage moved to v14 (its Stage 11) |
 | R32: ≤ 3 small appends per dictation, no network; report off the main actor; first reconcile in the background | Stage 3, Stage 7, Stage 9, Stage 18, Stage 19 |
 | R33: Every value from `DS`; the 15 `pending v11` changes become DS code | Stage 16, Stage 19, Stage 21, Stage 27 |
-| R34: Counts and durations only, under a new `stats` log category | Stage 1, Stage 3, Stage 5, Stage 7, Stage 24 |
-| R35: CHANGELOG, CLAUDE.md module map and layout, README window and privacy sections per phase | Stage 11 (CLAUDE.md, README privacy), Stage 21 (CLAUDE.md, README window), Stage 27 (CLAUDE.md, README privacy); CHANGELOG per phase by `/feature-implement` |
-| R36: Phase A, B and C content and order | Stage 11 (end of A), Stage 21 (end of B), Stage 27 (end of C); see *Execution schedule* |
+| R34: Counts and durations only, under a new `stats` log category | Stage 1, Stage 3, Stage 5, Stage 7; the word step's counts moved to v14 (its Stage 12) |
+| R35: CHANGELOG, CLAUDE.md module map and layout, README window and privacy sections per phase | Stage 11 (CLAUDE.md, README privacy), Stage 21 (CLAUDE.md, README window), Stage 27 (CLAUDE.md, README); the word counts' privacy line moved to v14 (its Stage 24); CHANGELOG per phase by `/feature-implement` |
+| R36: Phase A, B and C content and order; Phase C is People and Quality | Stage 11 (end of A), Stage 21 (end of B), Stage 27 (end of C); see *Execution schedule* |
 
 ## Stages
 
@@ -349,7 +349,7 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 **Risks specific to this stage:** None.
 
 ### Stage 7 — `MeetingReconciler` and `MeetingSource`
-**Goal:** Bring meeting rows up to date from the meeting files, in single flight with progress. `meetingStopped` handles one meeting. Word counts come later, in Stage 24.
+**Goal:** Bring meeting rows up to date from the meeting files, in single flight with progress. `meetingStopped` handles one meeting. Word counts come later, in v14 Stage 12 (formerly Stage 24).
 **Design references:** §5 Control flow (Reconcile steps 1–3 and 5, `meetingStopped`), §5 Interfaces (`MeetingSource`, `MeetingReconciler`), §5 Failure cases (reconcile cannot load, deleted in Finder, never finished, under 60 s), §5 Performance (Reconcile), §5 Security, R1, R6, R7, R9, R15, R32, R34
 **Touches:** `Sources/MWStats/MeetingReconciler.swift` (create): `MeetingSource`, `extension MeetingStore: MeetingSource {}`, `MeetingSource.keptMeetings()`, `ReconcileProgress` and `MeetingReconciler`. Also `Tests/MWStatsTests/MeetingReconcilerTests.swift` (create).
 
@@ -1019,10 +1019,10 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 
 - **Security**
   - **No text in the record.** No transcript text, title or person's name enters `stats/`. `StatsSeed` (Stage 5), `MeetingFigures` (Stage 6) and the reconciler end to end (Stage 7) each assert it on fixture bytes.
-  - **Permissions.** `stats/` is 0700 and every file in it 0600, reapplied after each atomic rewrite (Stages 1, 3). `word-counts.json` is 0600 (Stage 24).
-  - **Logs.** They carry counts, durations, file names and meeting UUIDs, never a word, title, name, bundle identifier or deeper path (Stages 1, 3, 5, 7, 24).
+  - **Permissions.** `stats/` is 0700 and every file in it 0600, reapplied after each atomic rewrite (Stages 1, 3). `word-counts.json` is 0600 (moved to v14, its Stage 12).
+  - **Logs.** They carry counts, durations, file names and meeting UUIDs, never a word, title, name, bundle identifier or deeper path (Stages 1, 3, 5, 7; the word step's line in v14 Stage 12).
   - **Reset** asks first and names what cannot be recovered (Stage 11).
-  - **Word counts.** The app starts writing `word-counts.json` in the same stage that wires its deletion path, its Reset path and its Settings disclosure (Stage 26).
+  - **Word counts.** Moved to v14: the app starts writing `word-counts.json` in the stage that wires its deletion path, its Reset path and its Settings disclosure (v14 Stage 13).
   - **No network or agent access.** Nothing in this feature opens a network connection. The CLI and MCP server keep `MeetingReading` only.
 - **Performance**
   - **Recording.** A dictation costs at most three appends, asserted in Stage 3.
@@ -1030,7 +1030,7 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
   - **Charts.** The year grid is one `Canvas` (Stages 16, 19).
   - **Reconcile.** It stats unchanged meetings only (Stage 7) and runs at utility priority at launch (Stage 9).
   - **Budgets.** The design's budgets (50 ms report, 10 s first reconcile at 500 meetings, 200 ms at stop) are checked by hand at each phase acceptance. No timing test runs in CI, where machine speed varies.
-- **Observability.** `Log.stats` arrives in Stage 1. The design's info lines land with their owners: seeded and reset (Stage 5); opened, pruned and compacted (Stages 3, 5); reconcile (Stage 7, extended in Stage 24). The three warnings land in Stages 1, 3 and 7.
+- **Observability.** `Log.stats` arrives in Stage 1. The design's info lines land with their owners: seeded and reset (Stage 5); opened, pruned and compacted (Stages 3, 5); reconcile (Stage 7, extended in v14 Stage 12). The three warnings land in Stages 1, 3 and 7.
 - **Compatibility / migration**
   - **Shapes and keys.** Only new files are written. `config.usage` keeps its shape (Stage 2), the two config keys round-trip through older builds via `extra` (Stage 12), and `meeting.json`'s new fields are optional and omitted when unset (Stage 4).
   - **Source changes.** `ProviderUsage.purpose` is a source change only (Stage 2).
@@ -1040,8 +1040,8 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
     - **R5 (spend).** No spend reaches `stats/` until Stage 8 wires `RecordedUsage`; from then on every purpose is recorded.
     - **R3 (attempts).** Stage 8 records the job's termini; Stage 10 adds the controller's.
     - **R6 (meeting rows).** Rows appear from Stage 9, at stop and at launch.
-    - **R12 (Reset).** The control arrives in Stage 11, and Stage 26 adds clearing the word counts, which exist only from then.
-    - **R18 (panels).** Panels 1–5, 7, 8 and 10 arrive in Stages 19–20, and panels 6, 9 and 11 in Stage 27.
+    - **R12 (Reset).** The control arrives in Stage 11; v14 Stage 13 adds clearing the word counts, which exist only from then.
+    - **R18 (panels).** Panels 1–5, 7, 8 and 10 arrive in Stages 19–20, and panels 6 and 11 in Stage 27. Panel 9, Words, moved to v14's Graph page.
     - **Bundling.** None of these intermediate states is released, since betas are cut only at phase boundaries, so the stages stay separate rather than bundled.
   - **Disclosure.** The record starts writing in Stage 8. Its Settings line, History footnote and Reset arrive in Stage 11, before Phase A can be cut. The record holds no text in between.
 
@@ -1056,8 +1056,7 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
    Run `/design-language-update`, then cut 0.9.0b4 with `/release` when the user asks.
 2. After Stage 21 (Phase B), compare the block and the page with the three accepted mockups in light and dark, at 900 × 600, with Reduce Motion on and off. Check ⌘3, the menu row, the back pill, scroll and year restore, the fold handle across a relaunch, and the "Change…" link. Run `/design-language-update`, then cut the next beta when asked.
 3. After Stage 27 (Phase C):
-   - delete a meeting and confirm its words leave `word-counts.json`;
-   - People, Words and Quality appear at their thresholds;
+   - People and Quality appear at their thresholds;
    - Quality is folded on each opening.
 
    Run `/design-language-update`. 0.9.0 is released only once the user decides Phase C and v9 have proven themselves on the beta channel.
@@ -1066,8 +1065,8 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 ## Risks and open issues
 
 - **Phase boundaries versus one implement run.** `/feature-implement` builds the whole plan by default, but each phase should be cut as a beta first. **Mitigation:** the schedule puts each phase boundary on a batch boundary (after Batch 8 and after Batch 15). Stop the run there, cut the beta, then resume.
-- **Shared-signature stages.** `ProviderUsage` (Stage 2), `Dependencies` (Stage 8), `MeetingDependencies` (Stage 9), `MainWindowModel.init` (Stage 20) and `MeetingsListModel.Dependencies` (Stage 26) each change in one stage, with every construction site listed in its *Touches*.
-- **NaturalLanguage variance.** Tagger results vary across macOS releases. **Mitigation:** unambiguous test sentences, and an injectable noun-support predicate for the fallback (Stage 23).
+- **Shared-signature stages.** `ProviderUsage` (Stage 2), `Dependencies` (Stage 8), `MeetingDependencies` (Stage 9), `MainWindowModel.init` (Stage 20) and `MeetingsListModel.Dependencies` (moved to v14, its Stage 13) each change in one stage, with every construction site listed in its *Touches*.
+- **NaturalLanguage variance.** Tagger results vary across macOS releases. **Mitigation:** unambiguous test sentences, and an injectable noun-support predicate for the fallback (moved to v14, its Stage 11).
 - **Launch seeding on the main actor.** **Mitigation:** small files only. Measure at the Phase A acceptance on a large library. If slow, gathering moves into a detached task before the controller is built, keeping R2's order.
 - **`AsyncStream` consumers.** `stats.changes` and `reconciler.progress` each have exactly one consumer: the sidebar refresh task and `TimelineModel`. A second consumer would starve one of them, so the plan adds none.
 - **Floating-point totals.** Sums iterate in sorted order (Stages 3, 5), and tests compare with a tolerance.
@@ -1078,13 +1077,13 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 1. **Bottom-up stage order per phase, with hard phase boundaries.** No Phase B or C stage shares a batch with an earlier phase's stage, so each phase can ship as its own beta (R36, §9).
 2. **The recording seams land in Stage 1.** `DictationStatsRecording`, `MeetingStatsRecording` and `DictationAttempt` live in `Sources/MWStats/StatsRecording.swift` beside `FakeStatsRecorder`. The design names no file, and both capture stages need only Stage 1.
 3. **Stage 1 makes every `Package.swift` registration the design lists for `MWStats` at once.** Later stages never edit the manifest until Stage 22.
-4. **`MWStats` also depends on `MWVoices` and `MWNaming`, added in Stage 22.** People groups "by remembered person, resolved through `aliases`", and `Person` and its `aliases` live in `MWVoices`. Names fold "for case and diacritics", which `MWNaming.NameFold.key` already does. The design's dependency sentence and `PeopleStats` row omitted them, and are corrected in place.
+4. **`MWStats` also depends on `MWVoices` and `MWNaming`, added in Stage 22.** People groups "by remembered person, resolved through `aliases`", and `Person` and its `aliases` live in `MWVoices`. Names fold "for case and diacritics", which `MWNaming.NameFold.key` already does. The design's dependency sentence and `PeopleStats` row omitted them, and are corrected in place. *Superseded by v14:* Stage 22 adds `MWGraph`, whose `PersonIndex` holds the people rule, in their place, and the design reads so.
 5. **`project.yml` gains the `MWStats` product in Stage 8.** The app links each core product by name. Found during grounding: the design's registration paragraph named only `Package.swift`, and is corrected in place.
 6. **`Meeting.utcOffsetSeconds` and `Meeting.timing` are properties defaulting to nil, not `init` parameters.** `Meeting.init` and its many callers stay unchanged.
 7. **`DelayStats.init?(samples:)` in `MWMeetings` computes the statistics.** Median is the mean of the two middle values for an even count, as `TestCallScorer` does; p90 is nearest rank. The controller calls it, and it is pure and tested where the type lives.
 8. **`MeetingRow.Delay` is `MWStats`'s own `{median, p90, count}`.** The design's `StatsRows.swift` depends on nothing, which also lets Stages 3 and 4 run in parallel.
 9. **One kept-meeting rule.** `MeetingSource`, `ReconcileProgress`, the `MeetingStore` conformance and `MeetingSource.keptMeetings()` (ended and not a test) live in `MeetingReconciler.swift`. Reconcile and seed gathering share the rule.
-10. **`MeetingReconciler.init(stats:source:words:timeZone:now:)`.** `words` defaults to nil until Stage 26 wires a `WordCache`; the design gives no initialiser.
+10. **`MeetingReconciler.init(stats:source:words:timeZone:now:)`.** `words` defaults to nil until v14 Stage 13 (formerly Stage 26) wires a `WordCache`; the design gives no initialiser.
 11. **`MeetingDependencies.timeZone` defaults to `{ .current }`.** Both `stats` parameters have no default, as the design requires.
 12. **`ProcessingJob.init(deps:clock:)` and `ProcessingInput.releasedAt` are required.** There are two construction sites each, both in Stage 8.
 13. **`StatsStore.record(spend:)` ignores `.testCall`.** This is defence in depth behind `RecordedUsage`'s filter.
@@ -1096,15 +1095,15 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 19. **`PageColumn` gains an optional scroll-position binding and a named coordinate space.** Both default to today's behaviour. Timeline needs them for anchor restore and panel frames, and `PageColumn` owns the `ScrollView`.
 20. **`TimelineModel`'s dependencies are closures.** They are report, reconcile, progress, open meeting and open settings, so `TimelineModelTests` run on stubs. `TimelineSource` holds the store reads.
 21. **Stage 1 creates `Tests/MWStatsTests/Fixtures/torn-days.jsonl` (synthetic).** The `.copy("Fixtures")` resource then exists from the first stage.
-22. **`WordTally` takes an injectable noun-support predicate.** The fallback path is then tested without depending on which NaturalLanguage models a Mac has.
+22. **`WordTally` takes an injectable noun-support predicate** (moved to v14). The fallback path is then tested without depending on which NaturalLanguage models a Mac has.
 23. **Both new config keys decode with `try?`.** A wrong type reads as the default; the design states this for `typing_wpm`, and the plan applies it to the fold flag too.
-24. **`MeetingsListModel.Dependencies.deleted` has no default.** It has two construction sites.
+24. **`MeetingsListModel.Dependencies.deleted` has no default** (moved to v14, its Stage 13, which found three construction sites).
 25. **CHANGELOG entries per phase are written by `/feature-implement`'s main agent as its side artefact.** `CLAUDE.md` and `README.md` edits ride in each phase's closing stage (Stages 11, 21, 27).
 26. **No CI timing tests.** The design's performance budgets are checked by hand at each phase acceptance; R32's three-append rule is asserted in Stage 3.
 27. **One seed-gathering helper.** A private `AppDelegate.makeSeed()` is shared by launch (Stage 8) and Reset (Stage 11), so Reset gathers "a seed as at launch".
 28. **The Reset confirmation follows `confirmingBetaChannel`.** Its state lives on `SettingsModel`, the dialog in `MainView`'s chain, and it is cancelled when the destination changes.
 29. **The dictation capture is split across two stages.** Stage 8 covers the job's termini with the launch wiring; Stage 10 covers the controller's. Together they deliver R3 before the Phase A beta. Meeting capture (Stage 9) is numbered between them because the controller stage then shares a batch with Stage 11.
-30. **README Privacy changes in Stage 11 and again in Stage 27.** R35 says the README describes the feature "as each phase lands", and §9 lists the README under Phase C. The plan reads §9 as the section's completion: Phase A adds the record and Reset, and Phase C adds the word counts. The design is not edited, since the two do not conflict.
+30. **README Privacy changes in Stage 11 and again in Stage 27.** R35 says the README describes the feature "as each phase lands", and §9 lists the README under Phase C. The plan reads §9 as the section's completion: Phase A adds the record and Reset, and Phase C completes it. The word counts' line moved to v14 (its Stage 24). The design is not edited, since the two do not conflict.
 
 ## Deviations from the design
 
@@ -1130,12 +1129,10 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 | 14 | Stage 20 | serial | Shared-signature change (`MainWindowModel.init`); exhaustive switches over `Destination` and `MenuItem.Action`. |
 | 15 | Stage 21 | serial | Same `MainWindowModel.swift`, `SidebarView.swift` and `AppDelegate.swift` as Stage 20. Ends Phase B. |
 | 16 | Stage 22 | serial | Adds target dependencies in `Package.swift` (category exclusion). |
-| 17 | Stage 23 | serial | No sibling ready: Stage 24 needs its `WordEntry`, and Stage 25 its `WordCloud`. |
-| 18 | Stage 24, Stage 25 | parallel | **Disjoint files:** `WordCache.swift`, `MeetingReconciler.swift` and their tests; `TimelineStats.swift` and its test. **No dependency:** both consume Stage 23's types, neither the other's. **No shared registration** point. **Same base state:** Batch 17. **Categories:** not excluded. **Security:** nothing is wired into the app (the app's `words` stays nil until Stage 26). **No shared test resource:** core only. |
-| 19 | Stage 26 | serial | Consumes `WordCache` (Stage 24); edits `AppDelegate.swift`. |
-| 20 | Stage 27 | serial | Consumes the full report (Stage 25) and the app wiring (Stage 26); same `AppDelegate.swift`. Ends Phase C. |
+| 17 | Stage 25 | serial | Same `TimelineStats.swift` as Stage 17; needs `PeopleStats` (Stage 22). Stages 23 and 24 moved to v14. |
+| 18 | Stage 27 | serial | Consumes the full report (Stage 25). Ends Phase C. Stage 26 moved to v14. |
 
-**Critical path:** Stage 1 → 2 → 3 → 6 → 7 → 8 → 9 → 11 → 14 → 15 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 → 26 → 27 (20 of 27 stages).
+**Critical path:** Stage 1 → 2 → 3 → 6 → 7 → 8 → 9 → 11 → 14 → 15 → 17 → 18 → 19 → 20 → 21 → 22 → 25 → 27 (18 of the 24 stages left in v11; Stages 23, 24 and 26 moved to v14).
 
 ## Deviations from plan
 

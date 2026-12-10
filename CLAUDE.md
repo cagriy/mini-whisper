@@ -21,6 +21,7 @@ App/Design/                  `DS` tokens and components, the code side of DESIGN
 App/Main/                    the main window: sidebar, navigation, frame
 App/Search/                  one search over meetings and dictations
 App/Timeline/                the Timeline page: model, source, panels, motion
+App/Graph/                   the Graph page: model, source, scene, canvas, panels
 App/Resources/               AppIcon.icns, on.mp3, off.mp3, mini-whisper.png, default prompts,
                              wespeaker_v2.mlmodelc (folder resource, CC BY 4.0), Sparkle-LICENSE.txt
 App/Info.plist, App/MiniWhisper.entitlements
