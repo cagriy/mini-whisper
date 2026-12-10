@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings › Statistics (design v11 R27, R28): the typing speed, Reset, and what the record keeps.
+/// Settings › Statistics (design v11 R27, R28; v14 R20): the typing speed, Reset, and what the record keeps.
 struct StatisticsSection: View {
     let model: SettingsModel
 
@@ -29,7 +29,8 @@ struct StatisticsSection: View {
             SettingRow.full {
                 SettingsFootnote(
                     "Statistics are numbers only: counts, lengths, word counts and estimated costs, plus which app"
-                        + " each dictation went to. No text, titles or names of people. They stay on this Mac and"
+                        + " each dictation went to. No text, titles or names of people. The word cloud keeps a"
+                        + " separate count of the words in the meetings you still have. Both stay on this Mac and"
                         + " are never sent anywhere."
                 )
             }

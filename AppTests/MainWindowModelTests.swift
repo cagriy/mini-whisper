@@ -60,7 +60,8 @@ import Testing
                 open: { _ in },
                 export: { _, _ in },
                 startMeeting: {},
-                showInFinder: {}
+                showInFinder: {},
+                deleted: { _ in }
             ))
             let dictations = HistoryListModel(deps: HistoryListModel.Dependencies(
                 history: history,

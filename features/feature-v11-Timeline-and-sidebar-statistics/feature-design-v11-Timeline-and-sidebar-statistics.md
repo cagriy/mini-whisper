@@ -41,14 +41,14 @@ Mini Whisper gains a numbers-only record of its user's meetings, dictation and e
 11. **R11 Crash safety.** A crash leaves at most one torn line, which is skipped on read and dropped at the next compaction. No row is written twice.
 12. **R12 Reset.** Reset statistics erases the record and the word-count file, seeds again and sets `since` to the reset date. Figures of deleted meetings and pruned dictations are lost. Timing fields inside `meeting.json` are untouched.
 13. **R13 Meeting capture.** A meeting stores the UTC offset it started in, its live transcript delay (median, 90th percentile, sample count) and the wait for its latest summary, in `meeting.json`.
-14. **R14 Word counts.** `~/.config/mini-whisper/word-counts.json` (0600) holds per-meeting word counts for the word cloud, for kept meetings only. A meeting's entry is added when it stops and at launch, and removed when the meeting is deleted.
+14. **R14 Word counts.** `~/.config/mini-whisper/word-counts.json` (0600) holds per-meeting word counts for the word cloud, for kept meetings only. A meeting's entry is added when it stops and at launch, and removed when the meeting is deleted. *Moved to v14* ([design v14](../feature-v14-Graph/feature-design-v14-Graph.md) R20).
 15. **R15 Isolation.** No failure in the record, the reconcile or the word counts fails a dictation, a meeting or a summary. Their entry points do not throw. Failures are logged.
 
 **Timeline page**
 
 16. **R16 Navigation.** Timeline is a destination of the main window: a sidebar row between Dictations and Settings with ⌘3, and "Timeline…" in the menu-bar menu after "Dictations…". A meeting opened from it returns to it, with the back pill reading "Timeline".
 17. **R17 States.** With no data the page shows the empty state. While a reconcile has five or more meetings to read it shows a progress line with the count. Otherwise it shows its panels.
-18. **R18 Panels.** The page shows, in this order, each only at its threshold (§5 Interfaces): lifetime totals, the year, weekly rhythm, talk share, spend, people, dictation, records with next milestones, words, milestones reached, quality.
+18. **R18 Panels.** The page shows, in this order, each only at its threshold (§5 Interfaces): lifetime totals, the year, weekly rhythm, talk share, spend, people, dictation, records with next milestones, words, milestones reached, quality. *The Words panel moved to v14* ([design v14](../feature-v14-Graph/feature-design-v14-Graph.md) R18): Timeline has no word cloud.
 19. **R19 Records.** A record tied to a kept meeting opens it. One tied to a deleted meeting shows its date and "Deleted meeting" and is not a control.
 20. **R20 Estimates.** Every cost on the page is labelled an estimate.
 21. **R21 Motion.** On an opening that is not a return from a meeting, each panel plays once when it first comes into view: figures count up, charts draw in. With Reduce Motion, final values show at once. A return restores the scroll position and the selected year and plays nothing.
@@ -75,7 +75,7 @@ Mini Whisper gains a numbers-only record of its user's meetings, dictation and e
 33. **R33 Design language.** Every colour, size and type style comes from `DS`. The 15 changes recorded as `pending v11` become DS code.
 34. **R34 Logging.** The record logs counts and durations only, under a new `stats` category.
 35. **R35 Documentation.** `CHANGELOG.md`, the module map and layout in `CLAUDE.md`, and the README's window and privacy sections describe the feature as each phase lands.
-36. **R36 Phases.** Phase A is the record and its Settings control. Phase B is the block, navigation and every panel but three. Phase C is People, Words and Quality.
+36. **R36 Phases.** Phase A is the record and its Settings control. Phase B is the block, navigation and every panel but three. Phase C is People and Quality.
 
 ## 4. Background and context
 
@@ -113,9 +113,9 @@ One new core module, `MWStats`, holds every rule. It depends on `MWMeetings`, `M
 | `MeetingFigures.swift` | Pure: a `MeetingRow` from a `LoadedMeeting` | MWMeetings |
 | `MeetingReconciler.swift` | Actor: brings meeting rows and word counts up to date | StatsStore, WordCache, `MeetingSource` |
 | `RecordedUsage.swift` | `UsageRecording` decorator that also records spend | MWUsage, StatsStore |
-| `WordTally.swift` | A meeting's word counts and topic words (NaturalLanguage) | MWMeetings |
-| `WordCache.swift` | Actor owning `word-counts.json` | JSONLFile's atomic write |
-| `WordCloud.swift` | Pure: the cloud from cached entries and names to leave out | — |
+| `WordTally.swift` | A meeting's word counts and topic words (NaturalLanguage). Moved to v14 | MWMeetings |
+| `WordCache.swift` | Actor owning `word-counts.json`. Moved to v14 | JSONLFile's atomic write |
+| `WordCloud.swift` | Pure: the cloud from cached entries and names to leave out. Moved to v14 | — |
 | `TimelineStats.swift` | Pure: the page's report from a snapshot | StatsRows |
 | `Milestones.swift`, `Streaks.swift` | Pure: ladders, dated milestones, streaks | StatsRows |
 | `PeopleStats.swift` | Pure: people from kept meetings and their rows | MWMeetings, MWVoices, MWNaming |
@@ -132,7 +132,7 @@ App side, new folder `App/Timeline/`:
 | `TimelinePanels.swift`, `TimelinePanelsMore.swift` | One view per panel |
 | `TimelineMotion.swift` | Motion constants and `PanelPlayback` |
 | `App/Design/Charts.swift` | `HeatGrid`, `BarChart`, `SplitBar`, `MeterBar`, `StatFigure`, `CountUpText`, `TimelinePanel` |
-| `App/Design/WordCloudView.swift`, `MilestoneStrand.swift` | The two remaining components |
+| `App/Design/WordCloudView.swift`, `MilestoneStrand.swift` | The two remaining components; `WordCloudView` moved to v14 |
 | `App/Main/StatsBlockView.swift` | The sidebar block and its handle |
 | `App/Settings/StatisticsSection.swift` | The Statistics section |
 
@@ -301,7 +301,7 @@ public actor WordCache { func set(_:for:), remove(_:), clear(), entries() }
 | 6 | People | 2 people | Up to 6 rows: name, a bar by hours, "N meetings · H h" |
 | 7 | Dictation | 20 delivered | Words dictated; time saved at the typing speed with a "Change…" link to Settings › Statistics; words a minute; top 5 apps as glyph, name, bar and count; typical and longest dictation |
 | 8 | Records | 3 counted meetings | Longest meeting, busiest day, most words in a day, longest streak, most speakers; then the next milestone for meetings, hours and dictations as meters |
-| 9 | Words | 5 word-count entries and 30 terms | 40 words in the serif at four sizes; summary-topic words in the accent |
+| 9 | Words (moved to v14) | 5 word-count entries and 30 terms | 40 words in the serif at four sizes; summary-topic words in the accent |
 | 10 | Milestones | 1 reached | The 8 latest reached milestones on a rail, oldest first, each with its date |
 | 11 | Quality | 1 scored test call, or 5 counted meetings, or a timing with 10 samples | Folded. A table by engine and three lines (below) |
 
@@ -311,14 +311,14 @@ Figure rules:
 - **Week.** Weekday order and week columns follow the system calendar's first weekday. A meeting counts on the local day it started.
 - **Streak.** Consecutive local days with at least one counted meeting or delivered dictation. The year's caption counts a streak only within that year.
 - **Order and ties.** People sort by meetings, then hours, then name. Top apps leave out `other`. A record shared by two days or meetings goes to the later one. A ladder with no step left shows no meter. The 12 spend months end with the current month.
-- **Captions.** Spend, while any shown month has an unsplit part: "This month's usage was recorded before costs were split by purpose, so it shows as one part. Earlier months come from the meetings still stored." People: "From the meetings you keep. Deleting a meeting or forgetting a person removes them here." Words: "The nouns heard most in the meetings you keep. Names of people are left out." Quality, while a timing has under 10 samples: "Delays, waits and undelivered attempts appear after ten have been measured."
+- **Captions.** Spend, while any shown month has an unsplit part: "This month's usage was recorded before costs were split by purpose, so it shows as one part. Earlier months come from the meetings still stored." People: "From the meetings you keep. Deleting a meeting or forgetting a person removes them here." Words (moved to v14): "The nouns heard most in the meetings you keep. Names of people are left out." Quality, while a timing has under 10 samples: "Delays, waits and undelivered attempts appear after ten have been measured."
 - **Quality.** Folded on every opening; the state is not stored. The dropout and reconnect columns show from 5 counted meetings.
 - **Accessibility.** Each chart is one element whose label is a sentence stating its headline figure, with its values as child elements: one per month, weekday, person, app or milestone. A heat grid's children are its non-empty weeks. Stat figures read as "214 meetings". Cloud words read in weight order.
 - **Back-to-back.** A counted meeting starting 0 to 300 s after the previous counted meeting ended.
 - **Latest finish.** The greatest end time of day, an end on a later local day than its start counting as past 24:00.
 - **Talk share.** Σ user seconds ÷ Σ speech over meetings with `user_known`. Pace is Σ user words ÷ Σ user minutes.
 - **Spend.** A month is the sum of its day rows by purpose. Per recorded hour is Σ `usd` of all meeting rows ÷ Σ their hours, shown from 1 h.
-- **People.** Speakers of kept, counted meetings with a real name who are not the user. They group by remembered person, resolved through `aliases`, when linked; otherwise by name, folded for case and diacritics. Hours come from the meeting row's per-speaker seconds.
+- **People.** Speakers of kept, counted meetings with a real name who are not the user. They group by remembered person, resolved through `aliases`, when linked; an unlinked speaker whose name matches exactly one remembered person, ignoring case and diacritics, is that person; otherwise by name, folded for case and diacritics. This is [design v14](../feature-v14-Graph/feature-design-v14-Graph.md) R6, built there as `MWGraph.PersonIndex`, which `PeopleStats` uses. Hours come from the meeting row's per-speaker seconds.
 - **Time saved.** `max(0, Σ timed_words ÷ typing speed − Σ seconds ÷ 60)` minutes.
 - **Typical and longest dictation.** Median and maximum words of delivered rows in `dictations.jsonl`.
 - **Most words in a day.** Meeting words by start day plus words dictated that day.
@@ -422,7 +422,7 @@ Not applicable — the feature lives in this repository alone.
 
 `meetingStopped(id)` awaits a running pass, then applies steps 1 to 4 to that one meeting, so a test call or an unfinished meeting is skipped there too.
 
-**Word tally.** The dominant language comes from `NLLanguageRecognizer` over the transcript. When `NLTagger` offers the lexical-class scheme for it: keep nouns, drop tokens tagged as a personal name, use the lemma when offered, lower-cased. Otherwise: every word of three or more letters that is not a number, lower-cased, with `nouns: false`. Topics are the words of the summary's `topics`, through the same filter, skipped for four-section summaries. **Cloud:** a term's weight is Σ over entries of its count, tripled where it is one of that entry's topics. Terms from `nouns: false` entries are dropped when they occur in half or more of those entries, and all such entries are ignored while there are fewer than five. Then any term matching a word of a speaker name in a kept meeting, a remembered person's name, or the user's name and aliases is dropped. The top 40 by weight are sized by rank (top 10%, next 20%, next 30%, rest) and ordered by the 64-bit FNV-1a hash of the term's UTF-8 bytes, so the order is the same on every launch.
+**Word tally** (moved to v14). The dominant language comes from `NLLanguageRecognizer` over the transcript. When `NLTagger` offers the lexical-class scheme for it: keep nouns, drop tokens tagged as a personal name, use the lemma when offered, lower-cased. Otherwise: every word of three or more letters that is not a number, lower-cased, with `nouns: false`. Topics are the words of the summary's `topics`, through the same filter, skipped for four-section summaries. **Cloud:** a term's weight is Σ over entries of its count, tripled where it is one of that entry's topics. Terms from `nouns: false` entries are dropped when they occur in half or more of those entries, and all such entries are ignored while there are fewer than five. Then any term matching a word of a speaker name in a kept meeting, a remembered person's name, or the user's name and aliases is dropped. The top 40 by weight are sized by rank (top 10%, next 20%, next 30%, rest) and ordered by the 64-bit FNV-1a hash of the term's UTF-8 bytes, so the order is the same on every launch.
 
 **Timeline opens.** `MainWindowModel.entered(.timeline)` calls `timeline.reload(replay: !navigation.isReturning)`. `isReturning` is true only inside `MainNavigationModel.back()`. `reload`: build the report and show it; when `replay`, bump `playID`, which clears the page's set of played panels, its scroll anchor, and resets the year to the current one and both switches to Meetings; await `reconcile()`; if it changed anything, build the report again and show it without bumping `playID`. On a return the model still holds the anchor, the year and the switches, and the page restores the anchor through `scrollPosition(id:)`.
 
@@ -521,9 +521,9 @@ Swift Testing throughout. Core suites live in a new `MWStatsTests` target with f
 | `StatsSeed` | Each of the three steps; test-call subtraction floored at zero; a history entry before and after `monthStart`; no overlap between steps |
 | `WordCount` | Spaced, unspaced and mixed scripts; empty text |
 | `MeetingFigures` | Every field on a fixture meeting; edited segments; in-room without a user; no text, title or name in the encoded row |
-| `MeetingReconciler` | Missing, stale and old-version rows recomputed; fresh ones not loaded; test and unfinished meetings skipped; a failed load skipped; single flight; progress; removal of word entries |
+| `MeetingReconciler` | Missing, stale and old-version rows recomputed; fresh ones not loaded; test and unfinished meetings skipped; a failed load skipped; single flight; progress; removal of word entries (moved to v14) |
 | `RecordedUsage` | Each purpose reaches the right day line; `testCall` reaches none; the base's error is rethrown after the spend is recorded |
-| `WordTally`, `WordCloud` | Nouns kept and personal names dropped in English; the fallback path; topic weighting; the document-frequency drop; name exclusion; rank sizes; stable order |
+| `WordTally`, `WordCloud` (moved to v14) | Nouns kept and personal names dropped in English; the fallback path; topic weighting; the document-frequency drop; name exclusion; rank sizes; stable order |
 | `TimelineStats` | Each panel at one below and at its threshold; each figure rule above on hand-built rows |
 | `Milestones`, `Streaks` | Ladders, dating, a streak across a year end |
 | `PeopleStats` | Grouping by person, by alias and by folded name; the user and default names excluded |
@@ -531,9 +531,9 @@ Swift Testing throughout. Core suites live in a new `MWStatsTests` target with f
 
 Existing suites change: `ProcessingJobTests` and `DictationControllerTests` gain one case per terminus asserting exactly one attempt with its outcome, and a wait measured on `VirtualClock`; `MeetingControllerTests` assert the offset, the delay stats, the summary wait, `meetingStopped` and the purpose of each usage add; `UsageStoreTests` and the meeting billing tests state a purpose; `MWConfigTests` cover the two keys, their clamp and their round trip. `MWTestSupport` gains `FakeStatsRecorder`.
 
-App suites (`AppTests`, `ManualClock`): `MainNavigationModelTests` gain `.timeline` in their destination list, the "Timeline" back label and `isReturning`; `MainWindowModelTests` cover reload with and without replay; `TimelineModelTests` cover states, the second report after a reconcile, a failed open; `PanelPlaybackTests` the 20% rule and Reduce Motion; `MenuModelTests` the new row's place; `SettingsModelTests` the section order, typing speed bounds and reset; `MeetingsListModelTests` the `deleted` hook; `DSTests` the heat steps and the two new tokens.
+App suites (`AppTests`, `ManualClock`): `MainNavigationModelTests` gain `.timeline` in their destination list, the "Timeline" back label and `isReturning`; `MainWindowModelTests` cover reload with and without replay; `TimelineModelTests` cover states, the second report after a reconcile, a failed open; `PanelPlaybackTests` the 20% rule and Reduce Motion; `MenuModelTests` the new row's place; `SettingsModelTests` the section order, typing speed bounds and reset; `MeetingsListModelTests` the `deleted` hook (moved to v14); `DSTests` the heat steps and the two new tokens.
 
-Acceptance, by hand on a beta: after phase A, dictate and record, then confirm rows appear under `stats/` and survive Clear History and a meeting delete; after B, compare the block and the page against the three accepted mockups in light and dark, at 900 × 600, with Reduce Motion on and off; after C, delete a meeting and confirm its words leave `word-counts.json`.
+Acceptance, by hand on a beta: after phase A, dictate and record, then confirm rows appear under `stats/` and survive Clear History and a meeting delete; after B, compare the block and the page against the three accepted mockups in light and dark, at 900 × 600, with Reduce Motion on and off; after C, delete a meeting and confirm its words leave `word-counts.json` (moved to v14).
 
 ## 6. Alternatives considered
 
@@ -591,7 +591,7 @@ One plan, built in this order on `main`, each phase cut as a 0.9.0 beta. Release
 
 1. **Phase A, the record.** `MWStats` (rows, store, seed, figures, reconciler without word counts, `RecordedUsage`), the capture changes in both pipelines, `MeetingStore`'s two reads, `Log.stats`, Settings › Statistics with Reset and its line, the History row. Cut as the next beta, 0.9.0b4. CHANGELOG, under Added: the numbers-only record, what it holds, where, and Reset.
 2. **Phase B, the block and the page.** The two config keys, `SidebarStats` and the block, navigation, ⌘3, the menu row, `TimelineStats` and panels 1–5, 7, 8 and 10, the empty and progress states, motion, the Typing speed row, the DS additions. Cut as a beta.
-3. **Phase C, People, Words, Quality.** `PeopleStats`, `WordTally`, `WordCache`, `WordCloud`, the reconciler's word step, the delete hook, panels 6, 9 and 11, the third sentence of the Settings line, the README. Cut as a beta.
+3. **Phase C, People and Quality.** `PeopleStats` on `MWGraph.PersonIndex`, panels 6 and 11, the README. Cut as a beta. `WordTally`, `WordCache`, `WordCloud`, the reconciler's word step, the delete hook, panel 9 and the third sentence of the Settings line moved to [design v14](../feature-v14-Graph/feature-design-v14-Graph.md).
 4. **0.9.0.** Released once phase C has been used on the beta channel and v9 has proven itself. Its CHANGELOG section lists everything since 0.8.2.
 
 - **After each phase:** run `/design-language-update` so the `pending v11` entries that now match code become active.

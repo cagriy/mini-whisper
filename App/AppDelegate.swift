@@ -140,7 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await stats.open()
         }
         let recordedUsage = RecordedUsage(base: usage, stats: stats)
-        let reconciler = MeetingReconciler(stats: stats, source: store)
+        let words = WordCache(url: Self.configDirectory.appendingPathComponent("word-counts.json"))
+        let reconciler = MeetingReconciler(stats: stats, source: store, words: words)
         let openAI = KeyedOpenAIClient(secrets: secrets)
         let processes = RunningProcessCheck()
         let paster = Paster(
@@ -248,6 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             resetStatistics: {
                 await stats.reset(await Self.makeSeed(history: history, configStore: configStore, store: store))
+                await words.clear()
                 await reconciler.reconcile()
             },
             openCorrection: { [weak self] source in self?.openCorrection(source) },
@@ -313,7 +315,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         main = makeMain(
-            meetings: MeetingsListModel(deps: makeMeetingsList(store: store, export: export)),
+            meetings: MeetingsListModel(deps: makeMeetingsList(store: store, words: words, export: export)),
             dictations: dictations,
             search: SearchModel(deps: SearchModel.Dependencies(
                 library: store, history: history, clock: SystemClock(), now: { Date() }, calendar: .current
@@ -521,7 +523,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// R16: the Meetings page, over the same store as the meeting sessions.
     private func makeMeetingsList(
-        store: MeetingStore, export: @escaping @MainActor (MeetingExporter.Kind, UUID) -> Void
+        store: MeetingStore, words: WordCache, export: @escaping @MainActor (MeetingExporter.Kind, UUID) -> Void
     ) -> MeetingsListModel.Dependencies {
         MeetingsListModel.Dependencies(
             library: store,
@@ -536,6 +538,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             export: export,
             startMeeting: { [weak self] in self?.meetings?.openChooser() },
             showInFinder: { Self.showInFinder(store) },
+            deleted: { await words.remove($0) },
             projects: { [weak self] in self?.config.meetingProjects.map(\.name) ?? [] }
         )
     }

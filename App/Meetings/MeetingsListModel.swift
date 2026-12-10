@@ -38,6 +38,8 @@ final class MeetingsListModel {
         var export: @MainActor (MeetingExporter.Kind, UUID) -> Void
         var startMeeting: @MainActor () -> Void
         var showInFinder: @MainActor () -> Void
+        /// After a whole meeting is deleted, with its id: its word counts go with it (design v14 R20).
+        var deleted: @MainActor (UUID) async -> Void
         /// The configured project names.
         var projects: @MainActor () -> [String] = { [] }
     }
@@ -283,30 +285,36 @@ final class MeetingsListModel {
     func confirmDeletion() async {
         guard let deletion = pendingDeletion else { return }
         pendingDeletion = nil
+        var failure: (any Error)?
         do {
             if deletion.audioOnly {
                 try await deps.library.deleteAudio(deletion.id)
             } else {
                 try await deps.library.delete(deletion.id)
+                await deps.deleted(deletion.id)
             }
         } catch {
-            show(error, doing: "delete")
+            failure = error
         }
         await reload()
+        // After the reload, which clears the message when the list reads.
+        if let failure { show(failure, doing: "delete") }
     }
 
     /// R15: an open meeting renames through its window, so its next save keeps the title.
     func rename(_ row: Row, to title: String) async {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, title != row.title else { return }
+        var failure: (any Error)?
         if await !deps.retitleOpen(row.id, title) {
             do {
                 try await deps.library.retitle(row.id, to: title)
             } catch {
-                show(error, doing: "rename")
+                failure = error
             }
         }
         await reload()
+        if let failure { show(failure, doing: "rename") }
     }
 
     func startMeeting() { deps.startMeeting() }

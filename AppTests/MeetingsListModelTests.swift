@@ -41,9 +41,23 @@ import Testing
         TestCallTag(scenarioID: "sprint-planning", revision: 1, scenarioTitle: "Sprint planning", wer: wer)
     }
 
+    /// The stub, except that every whole-meeting delete and every rename fails.
+    private struct RefusingWrites: MeetingLibrary {
+        let base: StubMeetingLibrary
+
+        var isIndexMissing: Bool { base.isIndexMissing }
+        func index() throws -> [IndexEntry] { try base.index() }
+        func load(_ id: UUID) throws -> LoadedMeeting { try base.load(id) }
+        func refreshIndex() async throws -> [IndexEntry] { try await base.refreshIndex() }
+        func delete(_ id: UUID) async throws { throw CocoaError(.fileWriteNoPermission) }
+        func deleteAudio(_ id: UUID) async throws { try await base.deleteAudio(id) }
+        func retitle(_ id: UUID, to title: String) async throws { throw CocoaError(.fileWriteNoPermission) }
+    }
+
     @MainActor
     private final class Harness {
         let library: StubMeetingLibrary
+        private let source: any MeetingLibrary
         var openMeetings: Set<UUID> = []
         var opened: [UUID] = []
         var exports: [(kind: MeetingExporter.Kind, id: UUID)] = []
@@ -51,8 +65,9 @@ import Testing
         var startedMeetings = 0
         var finderShows = 0
         var projects: [String] = []
+        var reportedDeletions: [UUID] = []
         lazy var model = MeetingsListModel(deps: MeetingsListModel.Dependencies(
-            library: library,
+            library: source,
             now: { MeetingsListModelTests.now },
             calendar: MeetingsListModelTests.calendar,
             hotkey: { "⌃⌥⌘M" },
@@ -66,11 +81,13 @@ import Testing
             export: { [unowned self] kind, id in exports.append((kind, id)) },
             startMeeting: { [unowned self] in startedMeetings += 1 },
             showInFinder: { [unowned self] in finderShows += 1 },
+            deleted: { [unowned self] in reportedDeletions.append($0) },
             projects: { [weak self] in self?.projects ?? [] }
         ))
 
-        init(_ library: StubMeetingLibrary) {
+        init(_ library: StubMeetingLibrary, refusingWrites: Bool = false) {
             self.library = library
+            source = refusingWrites ? RefusingWrites(base: library) : library
         }
 
         func loaded() async -> MeetingsListModel {
@@ -296,6 +313,48 @@ import Testing
         #expect(model.pendingDeletion == nil)
     }
 
+    // MARK: - The deleted hook (design v14 R20)
+
+    @Test func deletingAMeetingReportsItsID() async {
+        let harness = Harness(StubMeetingLibrary([
+            Self.entry("Northwind rollout sync", hoursAgo: 1),
+            Self.entry("Standup", hoursAgo: 2),
+        ]))
+        let model = await harness.loaded()
+        let standup = rows(model)[1]
+
+        model.requestDelete(standup)
+        #expect(harness.reportedDeletions.isEmpty)
+        await model.confirmDeletion()
+
+        #expect(harness.reportedDeletions == [standup.id])
+    }
+
+    @Test func deletingOnlyTheAudioReportsNothing() async {
+        let harness = Harness(StubMeetingLibrary([Self.entry("Northwind rollout sync", hoursAgo: 1)]))
+        let model = await harness.loaded()
+        let row = rows(model)[0]
+
+        model.requestDelete(row, audioOnly: true)
+        await model.confirmDeletion()
+
+        #expect(harness.library.audioDeleted == [row.id])
+        #expect(harness.reportedDeletions.isEmpty)
+    }
+
+    @Test func aFailedDeleteReportsNothing() async {
+        let harness = Harness(StubMeetingLibrary([Self.entry("Standup", hoursAgo: 1)]), refusingWrites: true)
+        let model = await harness.loaded()
+        let row = rows(model)[0]
+
+        model.requestDelete(row)
+        await model.confirmDeletion()
+
+        #expect(model.errorMessage != nil)
+        #expect(rows(model).map(\.id) == [row.id])
+        #expect(harness.reportedDeletions.isEmpty)
+    }
+
     @Test func renameUpdatesTheRowAndTheStore() async {
         let harness = Harness(StubMeetingLibrary([
             Self.entry("Zoom · 9 Nov 2026 14:30", hoursAgo: 1),
@@ -317,6 +376,16 @@ import Testing
         await model.rename(standup, to: "Daily standup")
         #expect(harness.openRetitles == ["Daily standup"])
         #expect(harness.library.retitled == ["Northwind rollout sync"])
+    }
+
+    @Test func aFailedRenameKeepsItsErrorAfterTheReload() async {
+        let harness = Harness(StubMeetingLibrary([Self.entry("Standup", hoursAgo: 1)]), refusingWrites: true)
+        let model = await harness.loaded()
+
+        await model.rename(rows(model)[0], to: "Daily standup")
+
+        #expect(model.errorMessage != nil)
+        #expect(rows(model).map(\.title) == ["Standup"])
     }
 
     @Test func missingIndexTriggersRefreshIndex() async {

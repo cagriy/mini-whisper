@@ -856,13 +856,12 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 ### Stage 22 — `PeopleStats`
 **Goal:** The People panel's rows from kept meetings and remembered people.
 **Design references:** §5 Interfaces (People row; Figure rules: Order and ties, Captions (People), People), §5 Architecture (`PeopleStats`), R18
-**Touches:** `Package.swift` (`MWStats` gains `MWVoices` and `MWNaming`); `Sources/MWStats/PeopleStats.swift` (create); `Tests/MWStatsTests/PeopleStatsTests.swift` (create)
+**Touches:** `Package.swift` (`MWStats` gains `MWGraph`, in place of `MWVoices` and `MWNaming`); `Sources/MWStats/PeopleStats.swift` (create); `Tests/MWStatsTests/PeopleStatsTests.swift` (create)
 
 **Steps (TDD):**
 1. Write `PeopleStatsTests`:
    - only speakers of kept, counted meetings with a real name who are not the user;
-   - linked speakers group by person, with an alias id resolving to the person that holds it in `aliases`;
-   - unlinked speakers group by `NameFold.key`, so "Zoë" and "zoe" are one;
+   - speakers group by `MWGraph.PersonIndex.key(for:)` (design v14 R6): linked speakers by person, an alias id resolving to the person that holds it in `aliases`; an unlinked speaker whose name matches exactly one remembered person as that person; any other by folded name, so "Zoë" and "zoe" are one;
    - hours come from the row's per-speaker seconds;
    - sorting by meetings, then hours, then name;
    - at most 6 rows;
@@ -870,14 +869,16 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 
    Expected initial failure: `cannot find 'PeopleStats' in scope`.
 2. Run `swift test --filter PeopleStatsTests` — confirm. Scaffold and re-confirm red.
-3. Add the two target dependencies. Implement `PeopleStats.compute(meetings: [Meeting], rows: [UUID: MeetingRow], people: [Person])`.
+3. Add the `MWGraph` target dependency. Implement `PeopleStats.compute(meetings: [Meeting], rows: [UUID: MeetingRow], people: [Person])`, keying speakers through `PersonIndex(people:)`.
 4. Run — pass. Full `swift test` and the app build-only check — green.
 
 **Definition of done:** The People rules of the design are asserted, and the module graph still flows downwards.
 
 **Risks specific to this stage:** None.
 
-### Stage 23 — `WordTally` and `WordCloud`
+### Stage 23 — `WordTally` and `WordCloud` (moved to v14)
+**Moved to v14:** built as [plan v14](../feature-v14-Graph/feature-plan-v14-Graph.md) Stage 11. Kept here for reference.
+
 **Goal:** A meeting's noun counts and topic words, and the cloud built from cached entries.
 **Design references:** §5 Control flow (Word tally, Cloud), §5 Data model (`word-counts.json` entry, 200 and 600 limits), §5 Security (Untrusted content), R14, R31
 **Touches:** `Sources/MWStats/WordTally.swift` (create, with the entry type `WordEntry` that `WordCache` stores); `Sources/MWStats/WordCloud.swift` (create); `Tests/MWStatsTests/WordTallyTests.swift` (create); `Tests/MWStatsTests/WordCloudTests.swift` (create)
@@ -907,7 +908,9 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 
 **Risks specific to this stage:** NLTagger output can differ between macOS releases. Test sentences use unambiguous nouns and names, and the fallback is asserted through the predicate rather than a language guess.
 
-### Stage 24 — `WordCache` and the reconciler's word step
+### Stage 24 — `WordCache` and the reconciler's word step (moved to v14)
+**Moved to v14:** built as [plan v14](../feature-v14-Graph/feature-plan-v14-Graph.md) Stage 12. Kept here for reference.
+
 **Goal:** `word-counts.json` kept in step with the kept meetings.
 **Design references:** §5 Control flow (Reconcile step 4, `meetingStopped`), §5 Data model (`word-counts.json`), §5 Security (At rest), §5 Performance (Word counts), R14, R15, R34
 **Touches:** `Sources/MWStats/WordCache.swift` (create); `Sources/MWStats/MeetingReconciler.swift` (`init` gains `words: WordCache? = nil`; step 4 in `reconcile` and `meetingStopped`); `Tests/MWStatsTests/WordCacheTests.swift` (create); `Tests/MWStatsTests/MeetingReconcilerTests.swift`
@@ -935,15 +938,14 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 
 **Risks specific to this stage:** Tagging a long transcript at stop adds to Stop's work. The design's budget is under 200 ms for an hour; check it in the Phase C acceptance.
 
-### Stage 25 — Timeline report III: People, Words, Quality
-**Goal:** Panels 6, 9 and 11 of the report.
-**Design references:** §5 Interfaces (table rows 6, 9, 11; Figure rules: Captions (People, Words, Quality), Quality, Quality table, Quality lines), R9, R18
-**Touches:** `Sources/MWStats/TimelineStats.swift` (`TimelineInputs` gains people, kept meetings' `meeting.json`, word entries, names to leave out, and newest scored test calls by engine); `Tests/MWStatsTests/TimelineStatsTests.swift`
+### Stage 25 — Timeline report III: People, Quality
+**Goal:** Panels 6 and 11 of the report. Words (panel 9) moved to v14.
+**Design references:** §5 Interfaces (table rows 6, 11; Figure rules: Captions (People, Quality), Quality, Quality table, Quality lines), R9, R18
+**Touches:** `Sources/MWStats/TimelineStats.swift` (`TimelineInputs` gains people, kept meetings' `meeting.json`, and newest scored test calls by engine); `Tests/MWStatsTests/TimelineStatsTests.swift`
 
 **Steps (TDD):**
 1. Extend `TimelineStatsTests`. Test each panel one below and at its threshold.
    - **People:** 2 people.
-   - **Words:** 5 entries and 30 terms.
    - **Quality** appears at 1 scored test call, 5 counted meetings, or a timing with 10 samples. Its table, one row per engine:
      - accuracy `1 − WER` of the newest scored test call, or "No test call yet";
      - gap share;
@@ -957,14 +959,16 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 
    Expected initial failure: `value of type 'TimelineInputs' has no member 'people'`.
 2. Run `swift test --filter TimelineStatsTests` — confirm. Scaffold and re-confirm red.
-3. Implement the three panels.
+3. Implement the two panels.
 4. Run — pass. Full `swift test` and the app build-only check — green.
 
-**Definition of done:** All eleven panels are in the report.
+**Definition of done:** All ten panels are in the report.
 
 **Risks specific to this stage:** None.
 
-### Stage 26 — Word counts in the app, the delete hook, and the full Settings line
+### Stage 26 — Word counts in the app, the delete hook, and the full Settings line (moved to v14)
+**Moved to v14:** built as [plan v14](../feature-v14-Graph/feature-plan-v14-Graph.md) Stage 13. Kept here for reference.
+
 **Goal:** The app keeps `word-counts.json`, removes a meeting's entry when the meeting is deleted, clears it on Reset, and says so in Settings.
 **Design references:** §5 Control flow (Meeting deleted, Reset), §5 Interfaces (Settings line, "By phase": C adds the third sentence), §5 Security (word counts), R12, R14, R27
 **Touches:** `App/Meetings/MeetingsListModel.swift` (`Dependencies.deleted`, no default, called after a successful whole-meeting delete); `AppTests/MeetingsListModelTests.swift`; `App/AppDelegate.swift` (`WordCache` at `configDirectory/word-counts.json`, the reconciler built with `words:`, `deleted: { await words.remove($0) }`, reset adds `words.clear()` before `reconcile()`); `App/Settings/StatisticsSection.swift` (the third sentence; "They stay" becomes "Both stay")
@@ -985,34 +989,28 @@ The fixture is synthetic: two well-formed day lines and a third cut mid-object w
 
 **Risks specific to this stage:** None.
 
-### Stage 27 — Timeline panels 6, 9 and 11, and Phase C docs
-**Goal:** People, Words and Quality on the page. Phase C ends here.
+### Stage 27 — Timeline panels 6 and 11, and Phase C docs
+**Goal:** People and Quality on the page. Phase C ends here. Words (panel 9) moved to v14.
 **Category:** platform-only/UI wiring — the rules are host-tested in Stages 22–25; what remains is gathering inputs and SwiftUI layout.
-**Design references:** §5 Interfaces (panels 6, 9, 11; Quality folded on every opening), §5 Design language (Word cloud), §5 Performance (People), R18, R22, R33, R35, R36; `DESIGN.md` (the `Word cloud` component, `type.cloud.small`); mockup `mockup-v11-overview.html`
+**Design references:** §5 Interfaces (panels 6, 11; Quality folded on every opening), §5 Performance (People), R18, R22, R33, R35, R36; mockup `mockup-v11-overview.html`
 **Touches:**
-- `App/Timeline/TimelineSource.swift`: gathers people from `VoiceStore`, kept meetings' `meeting.json`, word entries, names to leave out (speaker names, people, `meeting_user_name` and aliases), and newest scored test calls from `IndexEntry.test.wer`.
-- `App/Timeline/TimelinePanelsMore.swift`: the People, Words and Quality panels; Quality folded on every opening.
+- `App/Timeline/TimelineSource.swift`: gathers people from `VoiceStore`, kept meetings' `meeting.json`, and newest scored test calls from `IndexEntry.test.wer`.
+- `App/Timeline/TimelinePanelsMore.swift`: the People and Quality panels; Quality folded on every opening.
 - `App/Timeline/TimelinePage.swift`: panel order.
-- `App/Design/WordCloudView.swift` (create).
-- `App/AppDelegate.swift`: `TimelineSource` gets the voice store and word cache.
+- `App/AppDelegate.swift`: `TimelineSource` gets the voice store.
 - `CLAUDE.md`: module map row with the final component list and edges.
 - `README.md`: Privacy section.
 
 **Steps (platform-only/UI wiring):**
-1. Build `WordCloudView`:
-   - `FlowLayout` of plain `Text` in the four cloud sizes (`type.cloud.small`, `type.title.dialog`, `type.title`, `type.display`);
-   - topics in `color.accent`;
-   - read in weight order by VoiceOver.
-2. Build the three panels with their captions, and extend `TimelineSource`.
-3. Verify with `xcodegen generate && xcodebuild … build` and the full app and core suites — green.
-4. **Manual:** the design's Phase C acceptance.
-   - Delete a meeting and confirm its words leave `word-counts.json`.
-   - Compare the three panels with the overview mockup in light and dark, with Reduce Motion on and off.
+1. Build the two panels with their captions, and extend `TimelineSource`.
+2. Verify with `xcodegen generate && xcodebuild … build` and the full app and core suites — green.
+3. **Manual:** the design's Phase C acceptance.
+   - Compare the two panels with the overview mockup in light and dark, with Reduce Motion on and off.
    - Quality is folded on each opening.
-5. Docs: `CLAUDE.md` and the README's privacy section (the record, the word counts file, Reset; everything stays on the Mac). The CHANGELOG `[Unreleased]` entry for People, Words and Quality is written by `/feature-implement`'s main agent.
+4. Docs: `CLAUDE.md` and the README's privacy section (the record, Reset; everything stays on the Mac). The CHANGELOG `[Unreleased]` entry for People and Quality is written by `/feature-implement`'s main agent.
 
 **Definition of done:**
-- All eleven panels show at their thresholds.
+- All ten panels show at their thresholds.
 - The user can cut the Phase C beta, and later 0.9.0.
 
 **Risks specific to this stage:** Each report reads every kept `meeting.json`, off the main actor. Check the page opens promptly on a large library during acceptance.

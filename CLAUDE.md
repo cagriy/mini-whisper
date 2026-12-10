@@ -70,11 +70,12 @@ empty XCTest bundle, not the result. Read the `✔/✘ Test run with N tests in 
 | `MWMeetings` | Meeting model, `MeetingStore`, `MeetingMarkdown`, `MeetingSearch`, `SummaryDocument`, `SearchExcerpt`, `TitleSanitizer` | MWConfig, MWSupport |
 | `MWVoices` | `Person`, `SampleSet`, `VoiceMatcher`, `VoiceWindow`, `VoiceEmbedding`, `CoreMLVoiceEmbedder`, `SpeechmaticsEnrolment`, `VoiceStore`, `MatchLog`, `VoiceScrubber` | MWMeetings, MWConfig, MWSupport |
 | `MWNaming` | `NameFold`, `NameSpotter`, `NamingTrigger`, `NamingTranscript`, `NamingPrompt`, `EvidenceCheck`, `NameSanitiser`, `SuggestionPolicy` | MWMeetings, MWSupport, MWTranscription |
+| `MWGraph` | `PersonIndex`, `SpeakerRef`, `GraphRange`, `MeetingFacet`, `MeetingGraph`, `GraphCut`, `GraphFocus`, `Movers`, `GraphLayout`, `GraphProjection`, `GraphQuery` | MWMeetings, MWVoices, MWNaming, MWSupport |
 | `MWMeetingPipeline` | `SpeechGate`, `AudioMixer`, `SystemAudioRing`, `SystemAudioLeveller`, `SpeakerAttributor`, `SpeakerRegistry`, `SessionSupervisor`, `MeetingRecorder`, `MeetingBilling`, `Summariser`, `SilenceWatch`, `VoiceAudioBuffer`, `VoiceRecogniser`, `MeetingVoiceRoute`, `MeetingNamingRoute`, `MeetingController` | MWMeetings, MWStreaming, MWAudio, MWConfig, MWCorrections, MWUsage, MWTranscription, MWSupport, MWTestCall, MWVoices, MWNaming, MWStats |
-| `MWAgentAccess` | `MeetingsCLI`, `MCPServer`, `MeetingID` | MWMeetings, MWSupport |
+| `MWAgentAccess` | `MeetingsCLI`, `MCPServer`, `MeetingID` | MWMeetings, MWSupport, MWGraph |
 | `MWTestCall` | `TestScenario`, `ScenarioLibrary`, `VoiceCatalog`, `TranscriptNormalizer`, `WordAligner`, `TestCallConductor`, `TestCallScorer`, `TestRunHistory` | MWMeetings, MWConfig, MWSupport |
-| `MWStats` | `StatsTime`, `JSONLFile`, `WordCount`, `StatsRecording` seams, `StatsRows`, `StatsStore`, `StatsSeed`, `RecordedUsage`, `MeetingFigures`, `MeetingReconciler`, `StatFormat`, `SidebarStats`, `Milestones`, `Streaks`, `TimelineStats` | MWMeetings, MWUsage, MWHistory, MWConfig, MWSupport |
-| `MWTestSupport` | Fakes and helpers shared across test targets | all except MWPipeline; MWMeetings and MWStats included |
+| `MWStats` | `StatsTime`, `JSONLFile`, `WordCount`, `StatsRecording` seams, `StatsRows`, `StatsStore`, `StatsSeed`, `RecordedUsage`, `MeetingFigures`, `MeetingReconciler`, `StatFormat`, `SidebarStats`, `Milestones`, `Streaks`, `TimelineStats`, `WordTally`, `WordCache`, `WordCloud` | MWMeetings, MWUsage, MWHistory, MWConfig, MWSupport |
+| `MWTestSupport` | Fakes and helpers shared across test targets | all except MWPipeline; MWMeetings, MWStats and MWGraph included |
 
 Dependencies flow downwards only; nothing depends on `MWPipeline` or `MWMeetingPipeline`.
 
