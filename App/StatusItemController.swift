@@ -15,6 +15,7 @@ final class StatusItemController: NSObject {
     private let onMeetings: () -> Void
     private let onDictations: () -> Void
     private let onTimeline: () -> Void
+    private let onGraph: () -> Void
     private let onSettings: () -> Void
     private let onAbout: () -> Void
     private let onQuit: () -> Void
@@ -29,6 +30,7 @@ final class StatusItemController: NSObject {
         onMeetings: @escaping () -> Void,
         onDictations: @escaping () -> Void,
         onTimeline: @escaping () -> Void,
+        onGraph: @escaping () -> Void,
         onSettings: @escaping () -> Void,
         onAbout: @escaping () -> Void,
         onQuit: @escaping () -> Void
@@ -41,6 +43,7 @@ final class StatusItemController: NSObject {
         self.onMeetings = onMeetings
         self.onDictations = onDictations
         self.onTimeline = onTimeline
+        self.onGraph = onGraph
         self.onSettings = onSettings
         self.onAbout = onAbout
         self.onQuit = onQuit
@@ -103,6 +106,7 @@ final class StatusItemController: NSObject {
         case .meetings: onMeetings()
         case .dictations: onDictations()
         case .timeline: onTimeline()
+        case .graph: onGraph()
         case .settings: onSettings()
         case .checkForUpdates: AppUpdater.checkForUpdates()
         case .about: onAbout()

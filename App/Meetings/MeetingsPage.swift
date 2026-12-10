@@ -13,7 +13,10 @@ struct MeetingsPage: View {
         PageColumn("Meetings") {
             if let message = model.emptyState {
                 if let error = model.errorMessage { StatusLine(error, .warning) }
-                EmptyMeetings(message: message, startMeeting: model.startMeeting)
+                EmptyState("No meetings yet", message: message) {
+                    Button(action: model.startMeeting) { Label("Start Meeting", systemImage: "waveform") }
+                        .buttonStyle(.pill(.primary))
+                }
             } else {
                 HStack(spacing: DS.Space.s5) {
                     Text(model.footer)
@@ -169,34 +172,6 @@ private struct NoMatchesView: View {
             Button("Reset filter", action: reset)
                 .buttonStyle(.pill(size: .small))
                 .padding(.top, DS.Space.s4)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, DS.Space.s10)
-    }
-}
-
-/// Before the first meeting: the mark, the explanation naming the hotkey, and Start Meeting.
-private struct EmptyMeetings: View {
-    let message: String
-    let startMeeting: () -> Void
-
-    var body: some View {
-        VStack(spacing: DS.Space.s5) {
-            CloudPulseMark()
-                .stroke(DS.Colors.accent, style: StrokeStyle(lineWidth: 2.1, lineCap: .round, lineJoin: .round))
-                .frame(width: 72, height: 48)
-                .accessibilityHidden(true)
-            Text("No meetings yet")
-                .textStyle(.title)
-                .foregroundStyle(DS.Colors.text)
-            Text(message)
-                .textStyle(.body)
-                .foregroundStyle(DS.Colors.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 360)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(action: startMeeting) { Label("Start Meeting", systemImage: "waveform") }
-                .buttonStyle(.pill(.primary))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, DS.Space.s10)

@@ -38,6 +38,7 @@ final class MainWindowModel {
     let search: SearchModel
     let settings: SettingsModel
     let timeline: TimelineModel
+    let graph: GraphModel
     var usage = UsageTotals()
     /// The sidebar block's figures; nil until a counted meeting or a delivered dictation exists.
     var sidebarStats: SidebarStats?
@@ -59,6 +60,7 @@ final class MainWindowModel {
         search: SearchModel,
         settings: SettingsModel,
         timeline: TimelineModel,
+        graph: GraphModel,
         deps: Dependencies
     ) {
         self.meetings = meetings
@@ -66,6 +68,7 @@ final class MainWindowModel {
         self.search = search
         self.settings = settings
         self.timeline = timeline
+        self.graph = graph
         self.deps = deps
         navigation.hooks.entered = { [weak self] in self?.entered($0) }
         navigation.hooks.meetingPageLeft = { [weak self] in
@@ -129,9 +132,16 @@ final class MainWindowModel {
         deps.foldStats(statsFolded)
     }
 
-    /// The fold as `config.json` holds it.
+    /// The fold and Graph's switches as `config.json` holds them.
     func apply(_ config: Config) {
         statsFolded = config.timelineSidebarFolded
+        graph.apply(config)
+    }
+
+    /// Esc: a hotkey capture gives the previous combo back (F7); on Graph, the focus steps back one node.
+    func cancelOperation() {
+        settings.cancelCapture()
+        if navigation.destination == .graph { graph.back() }
     }
 
     /// The figures may have aged while the window was away (R26).
@@ -159,6 +169,10 @@ final class MainWindowModel {
         case .timeline:
             let replay = !navigation.isReturning
             loading = Task { await timeline.reload(replay: replay) }
+        // As Timeline: a return keeps the focus, the place and the switches, and plays nothing (R3).
+        case .graph:
+            let replay = !navigation.isReturning
+            loading = Task { await graph.reload(replay: replay) }
         case .search: break
         }
     }

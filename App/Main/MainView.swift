@@ -35,10 +35,8 @@ struct MainView: View {
         case .dictations: DictationsPage(model: model.dictations, confirmingClear: $confirmingClear)
         case .search: SearchPage(model: model)
         case .timeline: TimelinePage(model: model.timeline)
-        case .settings:
-            // The Projects card's Tag older meetings row reads it.
-            SettingsPage(model: model.settings, confirmingClear: $confirmingSettingsClear)
-                .environment(model.settings.backfill)
+        case .graph: GraphPage(model: model.graph)
+        case .settings: SettingsPage(model: model.settings, confirmingClear: $confirmingSettingsClear)
         case .meeting:
             if let meeting = model.presented {
                 MeetingPage(

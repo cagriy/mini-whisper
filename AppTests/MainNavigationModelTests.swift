@@ -74,7 +74,7 @@ import Testing
 
     // MARK: - go
 
-    @Test(arguments: [Destination.meetings, .dictations, .timeline, .settings, .search])
+    @Test(arguments: [Destination.meetings, .dictations, .timeline, .graph, .settings, .search])
     func goSetsTheDestinationAndReportsTheEntry(_ destination: MainNavigationModel.Destination) {
         let harness = Harness()
         harness.model.go(destination)
@@ -90,7 +90,7 @@ import Testing
         #expect(harness.events == [.entered(.settings)])
     }
 
-    @Test(arguments: [Destination.meetings, .dictations, .timeline, .settings])
+    @Test(arguments: [Destination.meetings, .dictations, .timeline, .graph, .settings])
     func goClearsTheQuery(_ destination: MainNavigationModel.Destination) {
         let harness = Harness()
         let model = harness.at(.search)
@@ -124,7 +124,7 @@ import Testing
 
     // MARK: - showMeeting
 
-    @Test(arguments: [Destination.meetings, .dictations, .timeline, .settings])
+    @Test(arguments: [Destination.meetings, .dictations, .timeline, .graph, .settings])
     func showMeetingRecordsTheOrigin(_ destination: MainNavigationModel.Destination) {
         let harness = Harness()
         let model = harness.at(destination)
@@ -208,7 +208,7 @@ import Testing
 
     // MARK: - query
 
-    @Test(arguments: [Destination.meetings, .dictations, .timeline, .settings, .meeting])
+    @Test(arguments: [Destination.meetings, .dictations, .timeline, .graph, .settings, .meeting])
     func typingAQueryGoesToSearch(_ destination: MainNavigationModel.Destination) {
         let harness = Harness()
         let model = harness.at(destination)
@@ -231,7 +231,7 @@ import Testing
         #expect(harness.events.isEmpty)
     }
 
-    @Test(arguments: [Destination.meetings, .dictations, .timeline, .settings])
+    @Test(arguments: [Destination.meetings, .dictations, .timeline, .graph, .settings])
     func clearingTheQueryOnSearchReturnsToThePageBefore(_ destination: MainNavigationModel.Destination) {
         let harness = Harness()
         let model = harness.at(destination)
@@ -286,6 +286,7 @@ import Testing
         (.search, "Results"),
         (.settings, "Settings"),
         (.timeline, "Timeline"),
+        (.graph, "Graph"),
     ])
     func backPillIsLabelledWithTheOrigin(_ origin: MainNavigationModel.Destination, _ label: String) {
         let harness = Harness()

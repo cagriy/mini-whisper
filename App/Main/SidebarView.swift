@@ -40,6 +40,12 @@ struct SidebarView: View {
                 }
                 .keyboardShortcut("3")
                 NavRow(
+                    title: "Graph", symbol: "point.3.connected.trianglepath.dotted", selected: destination == .graph
+                ) {
+                    model.navigation.go(.graph)
+                }
+                .keyboardShortcut("4")
+                NavRow(
                     title: "Settings", symbol: "slider.horizontal.3", chevron: true, selected: destination == .settings
                 ) {
                     model.navigation.go(.settings)
@@ -92,8 +98,12 @@ struct SidebarView: View {
         StatsFoldHandle(folded: model.statsFolded, toggle: model.toggleStatsFold)
     }
 
+    /// Eleven rows of 24 pt, flush: 264 pt, where 26 pt rows a point apart took 296. With five destination
+    /// rows the Settings sidebar then needs 592 pt, and 598 pt while the 36 pt recording pill stands in for
+    /// Start Meeting, against the window's 600 pt minimum (design v14 §5 Settings › Sidebar). A twelfth
+    /// section no longer fits.
     private var sections: some View {
-        VStack(spacing: DS.Size.hairline) {
+        VStack(spacing: 0) {
             ForEach(SettingsModel.Section.allCases) { section in
                 SectionRow(title: section.title, selected: model.settings.selection == section) {
                     model.settings.selection = section
@@ -174,7 +184,7 @@ private struct SectionRow: View {
                 .foregroundStyle(selected ? DS.Colors.text : DS.Colors.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, DS.Space.s4)
-                .frame(height: 26)
+                .frame(height: DS.Size.controlSmall)
                 .background(
                     RoundedRectangle(cornerRadius: DS.Radius.small)
                         .fill(selected || hovered ? DS.Colors.hover : Color.clear)

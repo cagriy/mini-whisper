@@ -6,8 +6,7 @@ import SwiftUI
 /// add row, Tag older meetings (v14 R22–R28), and the disclosure of what the summary request carries (R18).
 struct ProjectsCard: View {
     let model: ProjectsModel
-    /// Handed down by `MainView`, so the Meetings section that builds this card needs no change.
-    @Environment(BackfillModel.self) private var backfill: BackfillModel?
+    let backfill: BackfillModel
 
     /// The row being edited, by its name when Edit was pressed.
     @State private var editing: String?
@@ -30,7 +29,7 @@ struct ProjectsCard: View {
                 if let failure = model.failure {
                     StatusLine(failure, .warning)
                 }
-                if let backfill, backfill.isVisible {
+                if backfill.isVisible {
                     BackfillRow(model: backfill)
                 }
                 SettingsFootnote(

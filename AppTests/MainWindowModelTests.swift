@@ -1,6 +1,8 @@
 import Foundation
 import MWConfig
+import MWGraph
 import MWHistory
+import MWMeetingPipeline
 import MWMeetings
 import MWPaste
 import MWPipeline
@@ -44,6 +46,8 @@ import Testing
         var pagesEntered = 0
         var liveShown = 0
         var timelineReports = 0
+        var graphRequests: [GraphRequest] = []
+        var backfillSurveys = 0
         var foldsWritten: [Bool] = []
         var statsRefreshes = 0
         lazy var model: MainWindowModel = {
@@ -98,7 +102,12 @@ import Testing
                 apps: StubApps(),
                 pruneHistory: { _ in },
                 clearHistory: {},
-                openCorrection: { _ in }
+                openCorrection: { _ in },
+                // Weak: a test that does not await the refresh ends before it runs.
+                backfill: BackfillModel.Dependencies(survey: { @MainActor [weak self] in
+                    self?.backfillSurveys += 1
+                    return BackfillSurvey(candidates: [UUID()], unsummarised: 2, estimateUSD: 0.03)
+                })
             ))
             let timeline = TimelineModel(deps: TimelineModel.Dependencies(
                 report: { @MainActor [unowned self, calendar] in
@@ -110,12 +119,28 @@ import Testing
                 openMeeting: { _ in },
                 openSettings: {}
             ))
+            let graph = GraphModel(deps: GraphModel.Dependencies(
+                content: { @MainActor [unowned self] request in
+                    graphRequests.append(request)
+                    return GraphContent(
+                        request: request,
+                        graph: MeetingGraph.build([], people: PersonIndex(people: []), kinds: request.kinds),
+                        movers: nil, cloud: nil, awaitingFiling: 0
+                    )
+                },
+                reconcile: { false },
+                openMeeting: { _ in },
+                search: { _ in },
+                openMeetingsSettings: {},
+                save: { _ in }
+            ))
             return MainWindowModel(
                 meetings: meetings,
                 dictations: dictations,
                 search: search,
                 settings: settings,
                 timeline: timeline,
+                graph: graph,
                 deps: MainWindowModel.Dependencies(
                     openMeeting: { [unowned self] id in
                         if openFails { throw OpenFailed() }
@@ -242,6 +267,100 @@ import Testing
         #expect(timeline.anchor == .records)
         #expect(timeline.selectedYear == 2025)
         #expect(harness.timelineReports == 2)
+    }
+
+    @Test func enteringGraphReloadsWithReplay() async {
+        let harness = Harness()
+        defer { harness.cleanUp() }
+        let graph = harness.model.graph
+        graph.anchor = .words
+
+        harness.model.navigation.go(.graph)
+        await harness.model.loading?.value
+
+        #expect(graph.playID == 1)
+        #expect(graph.anchor == nil)
+        #expect(graph.state == .empty)
+        #expect(harness.graphRequests == [GraphRequest()])
+    }
+
+    @Test func returningToGraphReloadsWithoutReplay() async {
+        let harness = Harness()
+        defer { harness.cleanUp() }
+        let graph = harness.model.graph
+        harness.model.navigation.go(.graph)
+        await harness.model.loading?.value
+        graph.anchor = .words
+        harness.model.showMeeting(Self.meeting(), actions: Self.noActions)
+
+        harness.model.navigation.back()
+        await harness.model.loading?.value
+
+        #expect(harness.model.navigation.destination == .graph)
+        #expect(graph.playID == 1)
+        #expect(graph.anchor == .words)
+        #expect(harness.graphRequests.count == 2)
+    }
+
+    @Test func escOnGraphStepsBackAndElsewhereLeavesItsFocus() async {
+        let harness = Harness()
+        defer { harness.cleanUp() }
+        let graph = harness.model.graph
+        let facet = MeetingFacet(
+            id: UUID(), start: Self.now.addingTimeInterval(-86_400), duration: 1_800, title: "Weekly sync",
+            speakers: [SpeakerRef(id: 1, name: "Orla", isUser: false, person: nil)], project: "Harbour app", tags: [],
+            awaitsFiling: false
+        )
+        harness.model.navigation.go(.graph)
+        await harness.model.loading?.value
+        graph.show(GraphContent(
+            request: GraphRequest(),
+            graph: MeetingGraph.build([facet], people: PersonIndex(people: []), kinds: .both),
+            movers: nil, cloud: nil, awaitingFiling: 0
+        ))
+        graph.push("name:orla")
+        graph.push("project:harbour app")
+
+        harness.model.cancelOperation()
+        #expect(graph.stack == ["name:orla"])
+        harness.model.cancelOperation()
+        harness.model.cancelOperation()
+        #expect(graph.stack.isEmpty)
+
+        graph.push("name:orla")
+        harness.model.navigation.go(.timeline)
+        await harness.model.loading?.value
+        harness.model.cancelOperation()
+        #expect(graph.stack == ["name:orla"])
+    }
+
+    @Test func theGraphFollowsTheConfig() {
+        let harness = Harness()
+        defer { harness.cleanUp() }
+        var config = Config()
+        config.graphRange = "90d"
+        config.graphNodes = "people"
+        config.graphView = "3d"
+        config.graphCloudWords = 70
+
+        harness.model.apply(config)
+
+        let graph = harness.model.graph
+        #expect(graph.range == .last90Days)
+        #expect(graph.kinds == .people)
+        #expect(graph.dimensions == .three)
+        #expect(graph.cloudWords == 70)
+    }
+
+    @Test func enteringSettingsSurveysTagOlderMeetings() async {
+        let harness = Harness()
+        defer { harness.cleanUp() }
+
+        harness.model.navigation.go(.settings)
+        await harness.model.loading?.value
+
+        #expect(harness.backfillSurveys == 1)
+        #expect(harness.model.settings.backfill.survey.unsummarised == 2)
     }
 
     @Test func aDictationResultOpensDictationsWithItsRowSelected() async throws {

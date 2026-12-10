@@ -27,7 +27,11 @@ struct TimelinePage: View {
                     StatusLine("Reading stored meetings… \(done) of \(total)")
                 }
                 if state == .empty {
-                    EmptyTimeline()
+                    EmptyState(
+                        "Nothing to show yet",
+                        message: "Record a meeting or dictate something. Your totals, records and milestones build up"
+                            + " here, and stay on this Mac."
+                    )
                 } else if let report = model.report {
                     VStack(alignment: .leading, spacing: DS.Space.s10) {
                         ForEach(Panel.allCases, id: \.self) { panel($0, of: report) }
@@ -142,31 +146,5 @@ private extension View {
                 Color.clear.preference(key: PanelFrames.self, value: [panel: proxy.frame(in: .named(space))])
             }
         }
-    }
-}
-
-/// Before anything is recorded: the mark, and what will build up here.
-private struct EmptyTimeline: View {
-    var body: some View {
-        VStack(spacing: DS.Space.s5) {
-            CloudPulseMark()
-                .stroke(DS.Colors.accent, style: StrokeStyle(lineWidth: 2.1, lineCap: .round, lineJoin: .round))
-                .frame(width: 72, height: 48)
-                .accessibilityHidden(true)
-            Text("Nothing to show yet")
-                .textStyle(.title)
-                .foregroundStyle(DS.Colors.text)
-            Text(
-                "Record a meeting or dictate something. Your totals, records and milestones build up here,"
-                    + " and stay on this Mac."
-            )
-            .textStyle(.body)
-            .foregroundStyle(DS.Colors.textSecondary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 360)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, DS.Space.s10)
     }
 }

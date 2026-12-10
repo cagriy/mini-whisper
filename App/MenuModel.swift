@@ -13,6 +13,7 @@ struct MenuItem: Equatable {
         case meetings
         case dictations
         case timeline
+        case graph
         case settings
         case checkForUpdates
         case about
@@ -48,6 +49,7 @@ struct MenuModel {
             MenuItem(title: "Meetings…", action: .meetings),
             MenuItem(title: "Dictations…", action: .dictations),
             MenuItem(title: "Timeline…", action: .timeline),
+            MenuItem(title: "Graph…", action: .graph),
             MenuItem(title: "Settings...", action: .settings),
             .separator,
             MenuItem(title: "Check for Updates…", action: .checkForUpdates),

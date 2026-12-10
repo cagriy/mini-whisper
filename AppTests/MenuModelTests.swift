@@ -29,17 +29,34 @@ import Testing
             "Meetings…",
             "Dictations…",
             "Timeline…",
+            "Graph…",
             "Settings...",
             "",
             "Check for Updates…",
             "About Mini Whisper",
             "Quit",
         ])
-        #expect(model.items.map(\.isSeparator) == [false, false, true, false, false, false, false, false, true, false, false, false])
-        #expect(model.items.map(\.action) == [
-            nil, nil, nil, .startMeeting, .meetings, .dictations, .timeline, .settings, nil, .checkForUpdates, .about,
-            .quit,
+        #expect(model.items.map(\.isSeparator) == [
+            false, false, true, false, false, false, false, false, false, true, false, false, false,
         ])
+        #expect(model.items.map(\.action) == [
+            nil, nil, nil, .startMeeting, .meetings, .dictations, .timeline, .graph, .settings, nil, .checkForUpdates,
+            .about, .quit,
+        ])
+    }
+
+    @Test func graphFollowsTimelineInEveryRowList() {
+        var model = MenuModel()
+        for step in 0..<3 {
+            switch step {
+            case 1: model.setMeetingActive(true)
+            case 2: model.setLast(Self.dictation("hello"))
+            default: break
+            }
+            let timeline = model.items.firstIndex { $0.action == .timeline }
+            #expect(timeline.map { model.items[$0 + 1] } == MenuItem(title: "Graph…", action: .graph))
+            #expect(model.items.filter { $0.action == .graph }.count == 1)
+        }
     }
 
     @Test func activeMeetingShowsStopAndShowMeeting() {
@@ -98,6 +115,7 @@ import Testing
             "Meetings…",
             "Dictations…",
             "Timeline…",
+            "Graph…",
             "Settings...",
             "",
             "Check for Updates…",

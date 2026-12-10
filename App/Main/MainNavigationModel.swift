@@ -5,7 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class MainNavigationModel {
-    enum Destination: Hashable { case meetings, dictations, timeline, settings, search, meeting }
+    enum Destination: Hashable { case meetings, dictations, timeline, graph, settings, search, meeting }
 
     struct Hooks {
         /// The destination stopped being the meeting page.
@@ -52,6 +52,7 @@ final class MainNavigationModel {
         case .meetings, .meeting: "Meetings"
         case .dictations: "Dictations"
         case .timeline: "Timeline"
+        case .graph: "Graph"
         case .search: "Results"
         case .settings: "Settings"
         }

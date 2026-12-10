@@ -16,7 +16,7 @@ struct MeetingsSection: View {
             recording
             speakerNames
             summaryPrompt
-            ProjectsCard(model: model.projects)
+            ProjectsCard(model: model.projects, backfill: model.backfill)
             storage
             agents
         }

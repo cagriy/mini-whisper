@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onMeetings: { [weak self] in self?.main?.show(.meetings) },
             onDictations: { [weak self] in self?.main?.show(.dictations) },
             onTimeline: { [weak self] in self?.main?.show(.timeline) },
+            onGraph: { [weak self] in self?.main?.show(.graph) },
             onSettings: { [weak self] in self?.openSettings() },
             onAbout: { [weak self] in self?.about.show() },
             onQuit: { [weak self] in self?.quit() }
@@ -334,6 +335,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )),
             settings: SettingsModel(config: await configStore.load(), deps: settingsDependencies),
             timeline: TimelineSource(stats: stats, meetings: store, config: configStore),
+            graph: GraphSource(meetings: store, people: { await voices.people() }, config: configStore, words: words),
             reconciler: reconciler,
             configStore: configStore,
             config: config
@@ -492,6 +494,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         search: SearchModel,
         settings: SettingsModel,
         timeline: TimelineSource,
+        graph: GraphSource,
         reconciler: MeetingReconciler,
         configStore: ConfigStore,
         config: Config
@@ -510,6 +513,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 openSettings: { [weak self] in
                     self?.main?.model.settings.selection = .statistics
                     self?.openSettings()
+                }
+            )),
+            graph: GraphModel(deps: GraphModel.Dependencies(
+                content: { await graph.content($0) },
+                reconcile: { await reconciler.reconcile() },
+                openMeeting: openMeeting,
+                search: { [weak self] in self?.main?.model.query = $0 },
+                openMeetingsSettings: { [weak self] in
+                    self?.main?.model.settings.selection = .meetings
+                    self?.openSettings()
+                },
+                save: { change in
+                    Task {
+                        do {
+                            try await configStore.update(change)
+                        } catch {
+                            Log.ui.warning("graph switch not saved: \(AnyError(error).description)")
+                        }
+                    }
                 }
             )),
             deps: MainWindowModel.Dependencies(

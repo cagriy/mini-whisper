@@ -36,8 +36,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         host.sizingOptions = []
         window.contentView = host
         window.delegate = self
-        // Esc while a hotkey field is capturing restores the previous combo (F7).
-        window.onCancel = { [weak model] in model?.settings.cancelCapture() }
+        window.onCancel = { [weak model] in model?.cancelOperation() }
     }
 
     func show(_ destination: MainNavigationModel.Destination) {
