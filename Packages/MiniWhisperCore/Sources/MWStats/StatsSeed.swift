@@ -85,7 +85,7 @@ public struct StatsSeed: Sendable, Equatable {
                     seconds: billing.engineSeconds > 0 ? [meeting.engine.pricingKey: billing.engineSeconds] : [:]
                 ),
                 UsagePurpose.summary.rawValue: Spend(
-                    usd: (meeting.summary?.costUSD ?? 0) + billing.replacedSummaryCostUSD,
+                    usd: (meeting.summary?.costUSD ?? 0) + billing.replacedSummaryCostUSD + billing.filingCostUSD,
                     tokensIn: meeting.summary?.inputTokens ?? 0, tokensOut: meeting.summary?.outputTokens ?? 0
                 ),
                 UsagePurpose.naming.rawValue: Spend(usd: billing.namingCostUSD),

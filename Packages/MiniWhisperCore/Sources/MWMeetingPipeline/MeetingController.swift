@@ -945,7 +945,7 @@ public final class MeetingController {
     /// A stopped meeting's chip; its current summary is shown apart (R28).
     private var stoppedCost: Double {
         guard let billing = meeting?.billing else { return 0 }
-        return billing.costUSD + billing.replacedSummaryCostUSD + billing.namingCostUSD
+        return billing.costUSD + billing.replacedSummaryCostUSD + billing.namingCostUSD + billing.filingCostUSD
     }
 
     /// Design v9 §5 Suggest names (R25): one request over a stopped meeting, while none runs.

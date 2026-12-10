@@ -125,6 +125,28 @@ import MWMeetings
         #expect(abs(meeting.totalCostUSD - (0.3665 + 0.02 + 0.0125)) < 1e-9)
     }
 
+    @Test func billingWritesAndRoundTripsAFilingCostOnlyWhenSet() throws {
+        let billing = Billing(engineSeconds: 60, costUSD: 0.4, filingCostUSD: 0.0125)
+        let data = try MeetingCoding.encoder().encode(billing)
+
+        #expect(try object(data)["filingCostUSD"] as? Double == 0.0125)
+        #expect(try MeetingCoding.decoder().decode(Billing.self, from: data) == billing)
+        #expect(try object(MeetingCoding.encoder().encode(Billing(costUSD: 0.4))).keys.contains("filingCostUSD") == false)
+    }
+
+    @Test func anOlderMeetingDecodesWithNoFilingCost() throws {
+        let url = try #require(Bundle.module.url(forResource: "meeting-v0.5", withExtension: "json", subdirectory: "Fixtures"))
+
+        #expect(try MeetingCoding.decoder().decode(Meeting.self, from: Data(contentsOf: url)).billing.filingCostUSD == 0)
+    }
+
+    @Test func totalCostIncludesTheFilingCost() {
+        var meeting = MeetingFixtures.northwind().meeting
+        meeting.billing.filingCostUSD = 0.0125
+
+        #expect(abs(meeting.totalCostUSD - (0.3665 + 0.0125 + 0.03106)) < 1e-9)
+    }
+
     // MARK: - Timing
 
     /// The id in `meeting-v0.5.json`.
@@ -280,6 +302,41 @@ import MWMeetings
 
         meeting.updateFiling(MeetingFiling())
         #expect(meeting.filing == nil)
+    }
+
+    // MARK: - Awaiting filing (R22)
+
+    /// Kept, ended, summarised, no test call, never filed.
+    private func candidate(_ change: (inout Meeting) -> Void = { _ in }) -> Meeting {
+        var meeting = MeetingFixtures.northwind().meeting
+        change(&meeting)
+        return meeting
+    }
+
+    @Test func anEndedSummarisedUnfiledMeetingAwaitsFiling() {
+        #expect(candidate().awaitsFiling)
+    }
+
+    @Test(arguments: ["test call", "no end", "no summary", "asked", "project", "tags"])
+    func eachBrokenClauseLeavesItOut(_ clause: String) {
+        let meeting = candidate { meeting in
+            switch clause {
+            case "test call": meeting.test = TestCallTag(scenarioID: "standup", revision: 1, scenarioTitle: "Standup")
+            case "no end": meeting.endedAt = nil
+            case "no summary": meeting.summary = nil
+            case "asked": meeting.updateFiling(MeetingFiling(asked: true))
+            case "project": meeting.updateFiling(MeetingFiling(project: "Alpha"))
+            default: meeting.updateFiling(MeetingFiling(tags: ["budget"]))
+            }
+        }
+        #expect(!meeting.awaitsFiling)
+    }
+
+    @Test func aHandClearedProjectStillAwaitsFiling() {
+        var filing = MeetingFiling(project: "Alpha")
+        filing.clearProject()
+
+        #expect(candidate { $0.updateFiling(filing) }.awaitsFiling)
     }
 
     // MARK: - Voices

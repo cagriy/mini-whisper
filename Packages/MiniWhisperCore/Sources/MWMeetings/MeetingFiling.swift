@@ -24,6 +24,9 @@ public struct MeetingFiling: Sendable, Equatable {
     public private(set) var tagsAdded: [String]
     /// Tags the user removed, never re-added by a summary; the latest 50.
     public private(set) var tagsRemoved: [String]
+    /// A filing request was answered for this meeting, by a summary or by Tag older meetings,
+    /// even when its block stored nothing.
+    public private(set) var asked: Bool
 
     public init(
         project: String? = nil,
@@ -32,7 +35,8 @@ public struct MeetingFiling: Sendable, Equatable {
         declinedProjects: [String] = [],
         tags: [String] = [],
         tagsAdded: [String] = [],
-        tagsRemoved: [String] = []
+        tagsRemoved: [String] = [],
+        asked: Bool = false
     ) {
         self.project = project
         self.projectByUser = projectByUser
@@ -41,11 +45,12 @@ public struct MeetingFiling: Sendable, Equatable {
         self.tags = tags
         self.tagsAdded = tagsAdded
         self.tagsRemoved = tagsRemoved
+        self.asked = asked
     }
 
     public var isEmpty: Bool {
         project == nil && !projectByUser && suggestedProject == nil && declinedProjects.isEmpty
-            && tags.isEmpty && tagsAdded.isEmpty && tagsRemoved.isEmpty
+            && tags.isEmpty && tagsAdded.isEmpty && tagsRemoved.isEmpty && !asked
     }
 
     public mutating func setProject(_ name: String) {
@@ -81,8 +86,9 @@ public struct MeetingFiling: Sendable, Equatable {
     }
 
     /// A summary's filing, already validated: a hand-set or hand-cleared project stays, removed
-    /// tags stay out, and hand-added tags follow the model's (R9).
+    /// tags stay out, and hand-added tags follow the model's (R9). Marks the request answered.
     public mutating func adopt(project: String?, tags modelTags: [String], suggestion: String?) {
+        asked = true
         if !projectByUser {
             self.project = project
             suggestedProject = suggestion
@@ -131,7 +137,7 @@ public struct MeetingFiling: Sendable, Equatable {
 /// Leaves out nil, false and empty values, so a filing holds only what was set.
 extension MeetingFiling: Codable {
     enum CodingKeys: String, CodingKey {
-        case project, projectByUser, suggestedProject, declinedProjects, tags, tagsAdded, tagsRemoved
+        case project, projectByUser, suggestedProject, declinedProjects, tags, tagsAdded, tagsRemoved, asked
     }
 
     public init(from decoder: any Decoder) throws {
@@ -143,7 +149,8 @@ extension MeetingFiling: Codable {
             declinedProjects: try container.decodeIfPresent([String].self, forKey: .declinedProjects) ?? [],
             tags: try container.decodeIfPresent([String].self, forKey: .tags) ?? [],
             tagsAdded: try container.decodeIfPresent([String].self, forKey: .tagsAdded) ?? [],
-            tagsRemoved: try container.decodeIfPresent([String].self, forKey: .tagsRemoved) ?? []
+            tagsRemoved: try container.decodeIfPresent([String].self, forKey: .tagsRemoved) ?? [],
+            asked: try container.decodeIfPresent(Bool.self, forKey: .asked) ?? false
         )
     }
 
@@ -156,6 +163,7 @@ extension MeetingFiling: Codable {
         try encodeUnlessEmpty(tags, .tags, in: &container)
         try encodeUnlessEmpty(tagsAdded, .tagsAdded, in: &container)
         try encodeUnlessEmpty(tagsRemoved, .tagsRemoved, in: &container)
+        if asked { try container.encode(true, forKey: .asked) }
     }
 
     private func encodeUnlessEmpty(

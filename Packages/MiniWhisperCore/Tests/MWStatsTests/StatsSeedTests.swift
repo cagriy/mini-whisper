@@ -199,6 +199,19 @@ import MWStats
         #expect(seed.meetingsWithCost == 1)
     }
 
+    @Test func summarySpendIncludesTheFilingCost() throws {
+        let kept = try meeting(
+            started: "2026-10-12T10:00:00+02:00", ended: "2026-10-12T11:00:00+02:00",
+            billing: Billing(replacedSummaryCostUSD: 0.03125, filingCostUSD: 0.015625),
+            summary: summary(cost: 0.0625)
+        )
+
+        let seed = try seed(meetings: [kept])
+
+        #expect(seed.days == [DayRow(day: "2026-10-12", spend: ["summary": Spend(usd: 0.109375)])])
+        #expect(seed.meetingsWithCost == 1)
+    }
+
     @Test func currentMonthUnfinishedTestAndCostlessMeetingsAddNothingBesideAKeptEarlierOne() throws {
         let billing = Billing(engineSeconds: 600, costUSD: 0.25)
         let meetings = [

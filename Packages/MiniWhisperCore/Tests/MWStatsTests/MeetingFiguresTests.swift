@@ -233,6 +233,17 @@ import MWTestSupport
         #expect(plain.usd == MeetingRow.Costs())
     }
 
+    @Test func summarySpendIncludesTheFilingCost() {
+        let row = figures(loaded { meeting in
+            meeting.summary = Summary(
+                text: "## Topic", model: "model", createdAt: Self.now, inputTokens: 10, outputTokens: 5,
+                costUSD: 0.25
+            )
+            meeting.billing = Billing(costUSD: 1.5, replacedSummaryCostUSD: 0.5, filingCostUSD: 0.0625)
+        })
+        #expect(row.usd == MeetingRow.Costs(meeting: 1.5, summary: 0.8125, naming: 0))
+    }
+
     @Test func delayAndSummaryWaitAreCopiedFromTheTiming() {
         var loaded = MeetingFixtures.northwind()
         loaded.meeting.timing = MeetingTiming(

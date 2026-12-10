@@ -206,23 +206,27 @@ public struct Billing: Codable, Sendable, Equatable {
     public var replacedSummaryCostUSD: Double
     /// The summed cost of every request for speaker names.
     public var namingCostUSD: Double
+    /// The summed cost of Tag older meetings requests, billed with the summary purpose.
+    public var filingCostUSD: Double
 
     public init(
         engineSeconds: Double = 0,
         diarizationSeconds: Double = 0,
         costUSD: Double = 0,
         replacedSummaryCostUSD: Double = 0,
-        namingCostUSD: Double = 0
+        namingCostUSD: Double = 0,
+        filingCostUSD: Double = 0
     ) {
         self.engineSeconds = engineSeconds
         self.diarizationSeconds = diarizationSeconds
         self.costUSD = costUSD
         self.replacedSummaryCostUSD = replacedSummaryCostUSD
         self.namingCostUSD = namingCostUSD
+        self.filingCostUSD = filingCostUSD
     }
 
     private enum CodingKeys: String, CodingKey {
-        case engineSeconds, diarizationSeconds, costUSD, replacedSummaryCostUSD, namingCostUSD
+        case engineSeconds, diarizationSeconds, costUSD, replacedSummaryCostUSD, namingCostUSD, filingCostUSD
     }
 
     public init(from decoder: any Decoder) throws {
@@ -233,9 +237,10 @@ public struct Billing: Codable, Sendable, Equatable {
         // Absent from files written before summaries could be regenerated.
         replacedSummaryCostUSD = try container.decodeIfPresent(Double.self, forKey: .replacedSummaryCostUSD) ?? 0
         namingCostUSD = try container.decodeIfPresent(Double.self, forKey: .namingCostUSD) ?? 0
+        filingCostUSD = try container.decodeIfPresent(Double.self, forKey: .filingCostUSD) ?? 0
     }
 
-    /// The naming cost only when set, so a meeting without naming is written as before.
+    /// The naming and filing costs only when set, so a meeting without them is written as before.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(engineSeconds, forKey: .engineSeconds)
@@ -243,6 +248,7 @@ public struct Billing: Codable, Sendable, Equatable {
         try container.encode(costUSD, forKey: .costUSD)
         try container.encode(replacedSummaryCostUSD, forKey: .replacedSummaryCostUSD)
         if namingCostUSD != 0 { try container.encode(namingCostUSD, forKey: .namingCostUSD) }
+        if filingCostUSD != 0 { try container.encode(filingCostUSD, forKey: .filingCostUSD) }
     }
 }
 
@@ -378,9 +384,17 @@ public struct Meeting: Codable, Sendable, Equatable, Identifiable {
         self.filing = filing.isEmpty ? nil : filing
     }
 
-    /// Transcription, naming, the current summary and every summary it replaced.
+    /// Transcription, naming, filing, the current summary and every summary it replaced.
     public var totalCostUSD: Double {
-        billing.costUSD + billing.replacedSummaryCostUSD + billing.namingCostUSD + (summary?.costUSD ?? 0)
+        billing.costUSD + billing.replacedSummaryCostUSD + billing.namingCostUSD + billing.filingCostUSD
+            + (summary?.costUSD ?? 0)
+    }
+
+    /// A candidate for Tag older meetings (R22): ended, summarised, no test call, no project or
+    /// tags, and no filing request answered. A project cleared by hand still qualifies.
+    public var awaitsFiling: Bool {
+        test == nil && endedAt != nil && summary != nil && filing?.asked != true
+            && filing?.project == nil && (filing?.tags ?? []).isEmpty
     }
 }
 

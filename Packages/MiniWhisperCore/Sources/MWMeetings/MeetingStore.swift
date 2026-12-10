@@ -78,11 +78,16 @@ public actor MeetingStore: MeetingReading {
         try updateIndexEntry(for: meeting)
     }
 
+    /// Reads `meeting.json`, applies `change`, and writes it and its index row, in one actor call.
+    public func amend(_ id: UUID, _ change: @Sendable (inout Meeting) -> Void) throws {
+        var meeting = try meeting(id)
+        change(&meeting)
+        try update(meeting)
+    }
+
     /// The user's rename of a meeting no controller holds.
     public func retitle(_ id: UUID, to title: String) throws {
-        var meeting = try load(id).meeting
-        meeting.rename(title)
-        try update(meeting)
+        try amend(id) { $0.rename(title) }
     }
 
     public func rewriteSegments(_ segments: [Segment], of id: UUID) throws {

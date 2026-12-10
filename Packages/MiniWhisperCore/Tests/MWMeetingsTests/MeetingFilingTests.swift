@@ -270,17 +270,46 @@ import MWMeetings
     @Test func codingRoundTripsEveryKey() throws {
         let filing = MeetingFiling(
             project: "Alpha", projectByUser: true, suggestedProject: "Gamma", declinedProjects: ["Delta"],
-            tags: ["budget", "hiring"], tagsAdded: ["hiring"], tagsRemoved: ["q3"]
+            tags: ["budget", "hiring"], tagsAdded: ["hiring"], tagsRemoved: ["q3"], asked: true
         )
         let json = try encoded(filing)
         #expect(json == """
-            {"declinedProjects":["Delta"],"project":"Alpha","projectByUser":true,"suggestedProject":"Gamma",\
-            "tags":["budget","hiring"],"tagsAdded":["hiring"],"tagsRemoved":["q3"]}
+            {"asked":true,"declinedProjects":["Delta"],"project":"Alpha","projectByUser":true,\
+            "suggestedProject":"Gamma","tags":["budget","hiring"],"tagsAdded":["hiring"],"tagsRemoved":["q3"]}
             """)
         #expect(try decoded(json) == filing)
     }
 
     @Test func decodesAnEmptyObject() throws {
         #expect(try decoded("{}") == MeetingFiling())
+    }
+
+    // MARK: Asked
+
+    @Test func adoptMarksTheFilingAskedEvenWhenItStoresNothing() {
+        var filing = MeetingFiling()
+        #expect(!filing.asked)
+
+        filing.adopt(project: nil, tags: [], suggestion: nil)
+
+        #expect(filing.asked)
+        #expect(filing.project == nil)
+        #expect(filing.suggestedProject == nil)
+        #expect(filing.tags.isEmpty)
+    }
+
+    @Test func askedAloneIsNotEmpty() {
+        #expect(!MeetingFiling(asked: true).isEmpty)
+    }
+
+    @Test func askedRoundTripsAndIsWrittenOnlyWhenTrue() throws {
+        let json = try encoded(MeetingFiling(asked: true))
+        #expect(json == #"{"asked":true}"#)
+        #expect(try decoded(json) == MeetingFiling(asked: true))
+        #expect(try encoded(MeetingFiling(tags: ["budget"], asked: false)) == #"{"tags":["budget"]}"#)
+    }
+
+    @Test func aFilingWithoutAskedDecodesUnasked() throws {
+        #expect(try decoded(#"{"project":"Alpha"}"#).asked == false)
     }
 }

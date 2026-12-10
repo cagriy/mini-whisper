@@ -579,6 +579,45 @@ import MWMeetings
         #expect(projects[broken.id] == "Alpha")
     }
 
+    // MARK: - Amend
+
+    @Test func amendRewritesMeetingJSONAndItsIndexRowInOneCall() async throws {
+        let fixture = try Fixture()
+        let meeting = MeetingFixtures.northwind().meeting
+        try await fixture.store.create(meeting)
+
+        try await fixture.store.amend(meeting.id) { meeting in
+            var filing = meeting.filing ?? MeetingFiling()
+            filing.adopt(project: nil, tags: ["budget"], suggestion: nil)
+            meeting.updateFiling(filing)
+            meeting.billing.filingCostUSD += 0.0125
+        }
+
+        let stored = try fixture.store.meeting(meeting.id)
+        #expect(stored.filing?.tags == ["budget"])
+        #expect(stored.filing?.asked == true)
+        #expect(stored.billing.filingCostUSD == 0.0125)
+        #expect(stored.title == meeting.title)
+        let entry = try #require(try fixture.store.index().first)
+        #expect(entry.tags == ["budget"])
+        #expect(abs(entry.costUSD - (meeting.totalCostUSD + 0.0125)) < 1e-9)
+    }
+
+    @Test func amendOfAMissingMeetingThrowsAndWritesNothing() async throws {
+        let fixture = try Fixture()
+        let meeting = MeetingFixtures.make().meeting
+        try await fixture.store.create(meeting)
+        let index = try Data(contentsOf: fixture.indexURL)
+        let missing = UUID()
+
+        await #expect(throws: (any Error).self) {
+            try await fixture.store.amend(missing) { $0.title = "Amended" }
+        }
+
+        #expect(try Data(contentsOf: fixture.indexURL) == index)
+        #expect(!FileManager.default.fileExists(atPath: fixture.folder(missing).path))
+    }
+
     // MARK: - Statistics reads
 
     @Test func meetingReadsOnlyMeetingJSON() async throws {

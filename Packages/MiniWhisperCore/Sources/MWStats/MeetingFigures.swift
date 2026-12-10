@@ -75,7 +75,8 @@ public enum MeetingFigures {
             summary: meeting.summary != nil,
             usd: MeetingRow.Costs(
                 meeting: meeting.billing.costUSD,
-                summary: (meeting.summary?.costUSD ?? 0) + meeting.billing.replacedSummaryCostUSD,
+                summary: (meeting.summary?.costUSD ?? 0) + meeting.billing.replacedSummaryCostUSD
+                    + meeting.billing.filingCostUSD,
                 naming: meeting.billing.namingCostUSD
             ),
             delay: meeting.timing?.transcriptDelay.map {

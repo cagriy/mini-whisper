@@ -7,6 +7,7 @@ import MWMeetings
 import MWSupport
 import MWTestSupport
 import MWTranscription
+import MWUsage
 
 /// Filing on every summary (design §5 Control flow, Summary): the request carries the project
 /// list and the tags in use, and the reply's block is adopted into the meeting.
@@ -152,6 +153,7 @@ import MWTranscription
         let events = await harness.waitFor(Self.isTerminal)
 
         let filing = try #require(harness.controller.meeting?.filing)
+        #expect(filing.asked)
         #expect(filing.project == "Northwind")
         #expect(!filing.projectByUser)
         #expect(filing.tags == ["billing", "rollout plan"])
@@ -223,6 +225,29 @@ import MWTranscription
         #expect(try harness.stored().meeting.filing == seeded)
     }
 
+    @Test func aBlockThatStoresNothingStillMarksTheMeetingAsked() async throws {
+        let reply = "# Rollout\n\n<filing>\nproject: none\ntags:\nnew project: none\n</filing>\n\n## Summary"
+        let harness = try await opened(reply: reply)
+        await harness.controller.summarise()
+
+        let stored = try harness.stored().meeting
+        let filing = try #require(stored.filing)
+        #expect(filing.asked)
+        #expect(filing.project == nil)
+        #expect(filing.tags.isEmpty)
+        #expect(filing.suggestedProject == nil)
+        #expect(!stored.awaitsFiling)
+    }
+
+    @Test func aReplyWithoutABlockLeavesAnUnfiledMeetingAwaitingFiling() async throws {
+        let harness = try await opened(Self.northwind(summarised: true), reply: "# Rollout\n\n## Summary")
+        await harness.controller.regenerateSummary()
+
+        let stored = try harness.stored().meeting
+        #expect(stored.filing == nil)
+        #expect(stored.awaitsFiling)
+    }
+
     @Test func aFailedSummaryChangesNothing() async throws {
         let seeded = Self.filing(["kept"])
         let harness = try await opened(
@@ -246,6 +271,39 @@ import MWTranscription
         let unfiled = try await MeetingHarness(secrets: Self.keys)
         try await unfiled.controller.open(unfiled.seed(Self.northwind()))
         #expect(Self.filings(await unfiled.waitFor(.state(.stopped))).isEmpty)
+    }
+
+    // MARK: - Cost
+
+    @Test func aStoppedMeetingsCostIncludesTheFilingCost() async throws {
+        let introduction = Segment(
+            speaker: 1, start: 0, end: 2, text: "My name is Kate Morgan.", session: 1, providerLabel: "S1"
+        )
+        var loaded = MeetingFixtures.make(segments: [introduction])
+        loaded.meeting.speakers.append(SpeakerLabel(id: 1, name: "Speaker 1", providerKeys: ["1:S1"]))
+        loaded.meeting.billing = Billing(
+            engineSeconds: 60, costUSD: 0.5, replacedSummaryCostUSD: 0.25, namingCostUSD: 0.125, filingCostUSD: 0.0625
+        )
+        let kate = RawSuggestion(
+            speaker: "S1", name: "Kate Morgan", confidence: "certain", kind: "self_introduction", turn: 1,
+            quote: "My name is Kate Morgan"
+        )
+        let usage = TokenUsage(inputTokens: 1200, outputTokens: 90)
+        let namer = FakeNameSuggester([.reply(NamingReply(suggestions: [kate], usage: usage))])
+        // Applying needs both switches on, so this stays a suggestion.
+        let harness = try await MeetingHarness.withNamer(namer) {
+            $0.meetingNamingEnabled = false
+            $0.meetingNamingAutoApply = true
+        }
+        try await harness.controller.open(harness.seed(loaded))
+        await harness.waitFor(.state(.stopped))
+
+        await harness.controller.suggestNames()
+
+        let events = await harness.waitFor(.naming(.finished(.found(1))))
+        let costs = events.filter { if case .cost = $0 { true } else { false } }
+        let naming = Pricing.namingCost(usage, overrides: [:])
+        #expect(costs == [.cost(0.5 + 0.25 + (0.125 + naming) + 0.0625)])
     }
 
     // MARK: - Logs
