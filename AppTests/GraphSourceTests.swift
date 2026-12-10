@@ -252,6 +252,19 @@ import Testing
         #expect(all.movers == ninety.movers)
     }
 
+    @Test func theContentCarriesTheCountedMeetingsInTheRangeForTheFocusList() async throws {
+        let recent = Self.meeting(day: -3, tags: ["harbour"])
+        let old = Self.meeting(day: -200, tags: ["anchor"])
+        let fixture = Fixture(Library([recent, old]))
+        defer { fixture.remove() }
+
+        let ninety = await fixture.content(range: .last90Days)
+
+        #expect(Set(ninety.meetings.keys) == [recent.id])
+        #expect(ninety.meetings[recent.id] == MeetingFacet(meeting: recent))
+        #expect(Set(await fixture.content().meetings.keys) == [recent.id, old.id])
+    }
+
     @Test func theCloudLeavesOutSpeakersPeopleAndTheUsersNames() async throws {
         let bram = UUID()
         let meetings = (1...5).map { Self.meeting(day: -$0, speakers: [Self.speaker("Orla Finch")]) }

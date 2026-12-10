@@ -62,7 +62,8 @@ struct GraphPage: View {
     @ViewBuilder
     private func panel(_ panel: Panel) -> some View {
         switch panel {
-        case .graph, .movers, .words: EmptyView()
+        case .graph: GraphPanel(model: model)
+        case .movers, .words: EmptyView()
         }
     }
 }

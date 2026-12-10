@@ -56,6 +56,10 @@ final class GraphModel {
     var hovered: String?
     /// The panel at the top of the scroll view; nil is the top of the page.
     var anchor: Panel?
+    /// The canvas's picture, kept with the page's state so a return finds it as it was left (R3).
+    var scene = GraphScene()
+    /// The `playID` whose opening the canvas has played.
+    var played = 0
 
     @ObservationIgnored private let deps: Dependencies
 

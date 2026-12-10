@@ -25,6 +25,8 @@ struct GraphContent: Equatable, Sendable {
     let cloud: WordCloud?
     /// Kept meetings awaiting Tag older meetings (R14's pointer).
     let awaitingFiling: Int
+    /// The counted meetings in the range by id, for the focus list.
+    var meetings: [UUID: MeetingFacet] = [:]
 }
 
 /// Facets by meeting id, each with the file date it was read at; in memory only (design §5 Data
@@ -111,7 +113,8 @@ struct GraphSource: Sendable {
         )
         return GraphContent(
             request: request, graph: graph, movers: movers, cloud: cloud,
-            awaitingFiling: facets.count(where: \.awaitsFiling)
+            awaitingFiling: facets.count(where: \.awaitsFiling),
+            meetings: Dictionary(inRange.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         )
     }
 }
