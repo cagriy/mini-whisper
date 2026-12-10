@@ -113,10 +113,9 @@ import Testing
         )
     }
 
-    /// A source over `library` in a temp directory, with its word cache and config.
+    /// A source over a library in a temp directory, with its word cache and config.
     private struct Fixture {
         let directory: URL
-        let library: Library
         let config: ConfigStore
         let words: WordCache
         let source: GraphSource
@@ -124,7 +123,6 @@ import Testing
         init(_ library: Library, people: [Person] = []) {
             directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("mw-graph-\(UUID().uuidString)", isDirectory: true)
-            self.library = library
             config = ConfigStore(directory: directory)
             words = WordCache(url: directory.appendingPathComponent("word-counts.json"))
             let now = GraphSourceTests.now
