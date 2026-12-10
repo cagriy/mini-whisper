@@ -1,6 +1,7 @@
 import Foundation
 import MWAgentAccess
 import MWMeetings
+import MWVoices
 
 /// `Mini Whisper meetings …` and `Mini Whisper mcp` (design §5.3, R21): run from `main.swift`
 /// before `NSApplication` exists, so an agent never starts the GUI or capture. Several may run
@@ -36,12 +37,14 @@ struct AgentCommand {
     @MainActor
     func run() -> Int32 {
         let store = MeetingStore(directory: AppDelegate.configDirectory.appendingPathComponent("meetings", isDirectory: true))
+        // A read that never moves or writes voices.json.
+        let people = VoiceStore.readPeople(directory: AppDelegate.configDirectory)
         switch kind {
         case .meetings(let arguments):
-            return MeetingsCLI(reader: AgentMeetings(store), generator: Self.generator)
+            return MeetingsCLI(reader: AgentMeetings(store), generator: Self.generator, people: people)
                 .run(arguments, out: Self.write(to: .standardOutput), err: Self.write(to: .standardError))
         case .mcp:
-            return MCPServer(reader: AgentMeetings(store), version: Self.version)
+            return MCPServer(reader: AgentMeetings(store), version: Self.version, people: people)
                 .run(readLine: { readLine() }, write: Self.write(to: .standardOutput))
         }
     }

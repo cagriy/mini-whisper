@@ -1,20 +1,23 @@
 import Foundation
+import MWGraph
 import MWMeetings
 import MWSupport
+import MWVoices
 
-/// `mini-whisper meetings …` (design §5.3, R21). It is handed only a `MeetingReading`, so
-/// no write is reachable. Exit 0 on success; 2 on a usage error, a bad or unknown id, or a
-/// summary request for a meeting without one (planning decision 29).
+/// `mini-whisper meetings …` (design §5.3, R21; v14 R30). It is handed only a `MeetingReading`
+/// and the remembered people, so no write is reachable. Exit 0 on success; 2 on a usage error, a
+/// bad or unknown id or focus, or a summary request for a meeting without one (planning decision 29).
 public struct MeetingsCLI: Sendable {
     private static let usage = """
         usage: mini-whisper meetings list [--project <name>] [--tag <tag>] [--json]
                mini-whisper meetings transcript <id>
                mini-whisper meetings summary <id>
                mini-whisper meetings search <text> [--json]
+               mini-whisper meetings graph [--range all|12m|90d] [--focus <name-or-id>]
         <id> is a meeting UUID or at least its first 8 hex characters.
 
         """
-    private static let commands: Set = ["list", "transcript", "summary", "search"]
+    private static let commands: Set = ["list", "transcript", "summary", "search", "graph"]
 
     /// One stderr line.
     private struct Failure: Error {
@@ -24,11 +27,18 @@ public struct MeetingsCLI: Sendable {
     private let reader: any MeetingReading
     private let generator: String
     private let timeZone: TimeZone
+    private let people: [Person]
+    private let now: @Sendable () -> Date
 
-    public init(reader: any MeetingReading, generator: String, timeZone: TimeZone = .current) {
+    public init(
+        reader: any MeetingReading, generator: String, timeZone: TimeZone = .current,
+        people: [Person] = [], now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.reader = reader
         self.generator = generator
         self.timeZone = timeZone
+        self.people = people
+        self.now = now
     }
 
     /// `arguments` follow `meetings`. `out` and `err` receive text to write verbatim; every
@@ -44,8 +54,8 @@ public struct MeetingsCLI: Sendable {
         let result: Result<String, Failure>
         switch (command, operands.count) {
         case ("list", _):
-            guard let filter = Self.listFilter(operands) else { return usageError(err) }
-            result = list(json: json, project: filter.project, tag: filter.tag)
+            guard let values = Self.options(operands, ["--project", "--tag"]) else { return usageError(err) }
+            result = list(json: json, project: values["--project"], tag: values["--tag"])
         case ("transcript", 1) where !json:
             result = meeting(operands[0]).map {
                 MeetingMarkdown.transcript($0, generator: generator, timeZone: timeZone)
@@ -59,6 +69,12 @@ public struct MeetingsCLI: Sendable {
             let query = operands.joined(separator: " ")
             guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return usageError(err) }
             result = search(query, json: json)
+        case ("graph", _):
+            // The output is always JSON, so a trailing `--json` changes nothing.
+            guard let values = Self.options(operands, ["--range", "--focus"]),
+                  let range = GraphRange(rawValue: values["--range"] ?? GraphRange.all.rawValue)
+            else { return usageError(err) }
+            result = graph(range: range, focus: values["--focus"])
         default:
             return usageError(err)
         }
@@ -78,17 +94,17 @@ public struct MeetingsCLI: Sendable {
         return 2
     }
 
-    /// `--project <name>` and `--tag <tag>`, each at most once, in either order; nil on anything else.
-    private static func listFilter(_ operands: [String]) -> (project: String?, tag: String?)? {
+    /// Each of `names` with its value, at most once, in any order; nil on anything else.
+    private static func options(_ operands: [String], _ names: Set<String>) -> [String: String]? {
         var values: [String: String] = [:]
         var rest = operands[...]
         while let option = rest.popFirst() {
-            guard ["--project", "--tag"].contains(option), values[option] == nil,
-                  let value = rest.popFirst(), !["--project", "--tag", "--json"].contains(value)
+            guard names.contains(option), values[option] == nil,
+                  let value = rest.popFirst(), !names.contains(value), value != "--json"
             else { return nil }
             values[option] = value
         }
-        return (values["--project"], values["--tag"])
+        return values
     }
 
     private func list(json: Bool, project: String?, tag: String?) -> Result<String, Failure> {
@@ -129,6 +145,14 @@ public struct MeetingsCLI: Sendable {
             }
             return .success(lines.joined())
         }
+    }
+
+    private func graph(range: GraphRange, focus: String?) -> Result<String, Failure> {
+        var calendar = Calendar.current
+        calendar.timeZone = timeZone
+        return GraphQuery.run(reader: reader, people: people, range: range, focus: focus, now: now(), calendar: calendar)
+            .mapError { Failure(line: $0.localizedDescription) }
+            .flatMap { encoded($0) }
     }
 
     private func meeting(_ text: String) -> Result<LoadedMeeting, Failure> {

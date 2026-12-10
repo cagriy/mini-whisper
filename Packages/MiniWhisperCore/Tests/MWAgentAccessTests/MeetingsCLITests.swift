@@ -4,7 +4,9 @@ import MWTestSupport
 import Testing
 
 import MWAgentAccess
+import MWGraph
 import MWMeetings
+import MWVoices
 
 @Suite struct MeetingsCLITests {
     private let generator = "Mini Whisper 0.6.0"
@@ -147,6 +149,10 @@ import MWMeetings
         ["list", "--project"], ["list", "--tag"], ["list", "--project", "--json"], ["list", "--tag", "--project", "A"],
         ["list", "--project", "A", "--project", "B"], ["list", "--tag", "a", "--tag", "b"],
         ["list", "--colour", "red"], ["list", "--json", "--project", "A"], ["list", "Alpha"],
+        ["graph", "--range"], ["graph", "--focus"], ["graph", "--range", "7d"], ["graph", "--bogus"],
+        ["graph", "--bogus", "x"], ["graph", "Orla"], ["graph", "--range", "all", "--range", "90d"],
+        ["graph", "--focus", "a", "--focus", "b"], ["graph", "--range", "--focus", "Orla"],
+        ["graph", "--json", "--range", "all"], ["graph", "--focus", "--json"],
     ])
     func unknownSubcommandExits2WithUsage(_ arguments: [String]) async throws {
         let seeded = try await SeededMeetings()
@@ -269,5 +275,96 @@ import MWMeetings
         }
 
         #expect(sink.lines == ["INFO meeting cli: search"])
+    }
+
+    // MARK: Graph
+
+    private typealias F = GraphFixtures
+    private static let orlaID = UUID(uuidString: "6F1C0000-0000-4000-8000-000000000001")!
+    private static let orlaNode = "person:6f1c0000-0000-4000-8000-000000000001"
+
+    /// Two meetings in the last 90 days with Orla, one 120 days ago with Bram, and two Pims.
+    private static let library = GraphLibrary([
+        F.stored(start: F.day(-1), speakers: [F.speaker("Orla", person: orlaID)], project: "Harbour app", tags: ["roadmap"]),
+        F.stored(start: F.day(-10), speakers: [F.speaker("Orla", person: orlaID)], tags: ["roadmap"]),
+        F.stored(start: F.day(-120), speakers: [F.speaker("Bram", id: 2), F.speaker("Pim", id: 3)], tags: ["pim"]),
+    ])
+
+    private func graph(_ arguments: [String], library: GraphLibrary = library) -> Output {
+        let cli = MeetingsCLI(
+            reader: library, generator: generator, timeZone: utc,
+            people: [F.person("Orla", id: Self.orlaID)], now: { F.now }
+        )
+        var out = ""
+        var err = ""
+        let status = cli.run(["graph"] + arguments, out: { out += $0 }, err: { err += $0 })
+        return Output(status: status, out: out, err: err)
+    }
+
+    private func expected(range: GraphRange = .all, focus: String? = nil) throws -> String {
+        let answer = try GraphQuery.run(
+            reader: Self.library, people: [F.person("Orla", id: Self.orlaID)], range: range, focus: focus,
+            now: F.now, calendar: F.calendar
+        ).get()
+        return String(decoding: try MeetingCoding.encoder().encode(answer), as: UTF8.self) + "\n"
+    }
+
+    @Test func graphPrintsTheJSONAndExitsZero() throws {
+        let output = graph([])
+
+        #expect(output.status == 0)
+        #expect(output.err.isEmpty)
+        #expect(output.out == (try expected()))
+        #expect(output.out.contains(#""range":"all""#))
+        #expect(graph(["--range", "90d"]).out == (try expected(range: .last90Days)))
+        #expect(graph(["--range", "12m"]).out == (try expected(range: .last12Months)))
+    }
+
+    @Test func graphOptionsComeInEitherOrderAndATrailingJSONChangesNothing() throws {
+        let focused = try expected(range: .last90Days, focus: Self.orlaNode)
+
+        #expect(graph(["--range", "90d", "--focus", Self.orlaNode]).out == focused)
+        #expect(graph(["--focus", Self.orlaNode, "--range", "90d"]).out == focused)
+        #expect(graph(["--focus", "orla", "--range", "90d", "--json"]).out == focused)
+        #expect(graph(["--json"]).out == (try expected()))
+        #expect(focused.contains(#""focus":{"id":"\#(Self.orlaNode)""#))
+    }
+
+    @Test func graphFocusErrorsExit2WithOneLine() {
+        expectOneErrorLine(graph(["--focus", "Nobody"]), #"no person, project or tag named "Nobody" in this range"#)
+        expectOneErrorLine(
+            graph(["--focus", "pim"]), #""pim" names 2 nodes: name:pim, tag:pim; pass one of the ids"#
+        )
+        // Bram's only meeting is outside the last 90 days.
+        expectOneErrorLine(
+            graph(["--range", "90d", "--focus", "Bram"]), #"no person, project or tag named "Bram" in this range"#
+        )
+    }
+
+    @Test func graphUnreadableIndexExits2() {
+        let output = graph([], library: GraphLibrary([], indexFails: true))
+
+        #expect(output.status == 2)
+        #expect(output.out.isEmpty)
+        #expect(output.err.hasPrefix("could not read the meetings index: "))
+    }
+
+    @Test func usageListsGraph() async throws {
+        let output = run(["frobnicate"], on: try await SeededMeetings())
+
+        #expect(output.err.contains(
+            "\n       mini-whisper meetings graph [--range all|12m|90d] [--focus <name-or-id>]\n"
+        ))
+    }
+
+    @Test func graphLogsTheCommandNameOnly() async {
+        let sink = CapturingLogSink()
+
+        await Log.withSinks(debug: true, sinks: [sink]) {
+            _ = graph(["--range", "90d", "--focus", "Orla"])
+            _ = graph(["--focus", "Nobody"])
+        }
+
+        #expect(sink.lines == ["INFO meeting cli: graph", "INFO meeting cli: graph"])
     }
 }

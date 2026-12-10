@@ -62,7 +62,7 @@ let package = Package(
             ]
         ),
         // Read-only meeting access for the CLI and MCP server: no audio, streaming or pipeline.
-        .target(name: "MWAgentAccess", dependencies: ["MWMeetings", "MWSupport"]),
+        .target(name: "MWAgentAccess", dependencies: ["MWMeetings", "MWGraph", "MWSupport"]),
         .target(name: "MWTestCall", dependencies: ["MWMeetings", "MWConfig", "MWSupport"]),
         .target(name: "MWVoices", dependencies: ["MWMeetings", "MWConfig", "MWSupport"]),
         .target(name: "MWNaming", dependencies: ["MWMeetings", "MWSupport", "MWTranscription"]),

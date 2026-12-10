@@ -5,6 +5,7 @@ import MWTestSupport
 import Testing
 
 import MWAgentAccess
+import MWGraph
 import MWMeetings
 
 @Suite struct MCPServerTests {
@@ -126,12 +127,12 @@ import MWMeetings
         #expect(result["cacheScope"] as? String == "private")
     }
 
-    @Test func toolsListHasFourReadOnlyToolsWithSchemas() throws {
+    @Test func toolsListHasFiveReadOnlyToolsWithSchemas() throws {
         let result = try result(server(InMemoryReader(meetings: [])), try request(3, "tools/list"))
         let tools = try #require(result["tools"] as? [[String: Any]])
 
         #expect(tools.compactMap { $0["name"] as? String }
-            == ["list_meetings", "get_transcript", "get_summary", "search_meetings"])
+            == ["list_meetings", "get_transcript", "get_summary", "search_meetings", "get_graph"])
         for tool in tools {
             let annotations = try #require(tool["annotations"] as? [String: Any])
             #expect(annotations["readOnlyHint"] as? Bool == true)
@@ -154,6 +155,14 @@ import MWMeetings
         let id = try #require((schemas[1]["properties"] as? [String: [String: Any]])?["id"])
         #expect(id["type"] as? String == "string")
         #expect(id["maxLength"] as? Int == 10_000)
+        #expect(schemas[4]["required"] == nil)
+        let graph = try #require(schemas[4]["properties"] as? [String: [String: Any]])
+        #expect(graph.keys.sorted() == ["focus", "range"])
+        for property in graph.values {
+            #expect(property["type"] as? String == "string")
+            #expect(property["maxLength"] as? Int == 10_000)
+        }
+        #expect(tools[4]["title"] as? String == "Get graph")
         #expect(result["resultType"] == nil)
     }
 
@@ -407,7 +416,7 @@ import MWMeetings
             "name": "list_meetings", "arguments": [String: Any](), "_meta": modernMeta,
         ]))
 
-        #expect((list["tools"] as? [Any])?.count == 4)
+        #expect((list["tools"] as? [Any])?.count == 5)
         for result in [list, call] {
             #expect(result["resultType"] as? String == "complete")
             #expect((result["_meta"] as? [String: Any])?["io.modelcontextprotocol/serverInfo"] != nil)
@@ -515,5 +524,84 @@ import MWMeetings
         }
 
         #expect(sink.lines == ["INFO meeting mcp: tools/call search_meetings", "INFO meeting mcp: unknown method"])
+    }
+
+    // MARK: Graph
+
+    private typealias F = GraphFixtures
+    private static let orlaID = UUID(uuidString: "6F1C0000-0000-4000-8000-000000000001")!
+    private static let orlaNode = "person:6f1c0000-0000-4000-8000-000000000001"
+    private static let library = GraphLibrary([
+        F.stored(start: F.day(-1), speakers: [F.speaker("Orla", person: orlaID)], project: "Harbour app", tags: ["roadmap"]),
+        F.stored(start: F.day(-10), speakers: [F.speaker("Orla", person: orlaID)], tags: ["roadmap"]),
+        F.stored(start: F.day(-120), speakers: [F.speaker("Bram", id: 2), F.speaker("Pim", id: 3)], tags: ["pim"]),
+    ])
+
+    private func graphServer() -> MCPServer {
+        MCPServer(
+            reader: Self.library, version: "0.6.0", timeZone: utc,
+            people: [F.person("Orla", id: Self.orlaID)], now: { F.now }
+        )
+    }
+
+    private func expectedGraph(range: GraphRange = .all, focus: String? = nil) throws -> String {
+        let answer = try GraphQuery.run(
+            reader: Self.library, people: [F.person("Orla", id: Self.orlaID)], range: range, focus: focus,
+            now: F.now, calendar: F.calendar
+        ).get()
+        return String(decoding: try MeetingCoding.encoder().encode(answer), as: UTF8.self)
+    }
+
+    @Test func getGraphReturnsTheJSON() throws {
+        let server = graphServer()
+
+        #expect(try call(server, "get_graph") == ToolResult(text: try expectedGraph(), isError: false))
+        #expect(try call(server, "get_graph", ["range": "90d", "focus": "orla"])
+            == ToolResult(text: try expectedGraph(range: .last90Days, focus: Self.orlaNode), isError: false))
+        let noArguments = try result(server, try request(9, "tools/call", ["name": "get_graph"]))
+        #expect(noArguments["isError"] as? Bool == false)
+    }
+
+    @Test func getGraphWithAnUnknownRangeIsAToolError() throws {
+        let result = try call(graphServer(), "get_graph", ["range": "7d"])
+
+        #expect(result.isError)
+        #expect(result.text.contains("all, 12m or 90d"))
+    }
+
+    @Test func getGraphFocusErrorsAreToolErrors() throws {
+        let server = graphServer()
+
+        #expect(try call(server, "get_graph", ["focus": "Nobody"]) == ToolResult(
+            text: #"no person, project or tag named "Nobody" in this range"#, isError: true
+        ))
+        #expect(try call(server, "get_graph", ["focus": "pim"]) == ToolResult(
+            text: #""pim" names 2 nodes: name:pim, tag:pim; pass one of the ids"#, isError: true
+        ))
+    }
+
+    @Test func getGraphRejectsOverlongAndMistypedArguments() throws {
+        let server = graphServer()
+        let long = String(repeating: "a", count: 10_001)
+
+        for arguments: [String: Any] in [["range": long], ["focus": long]] {
+            let line = try request(2, "tools/call", ["name": "get_graph", "arguments": arguments])
+            #expect(try error(server, line)["code"] as? Int == -32602)
+        }
+        let mistyped = try call(server, "get_graph", ["range": 90])
+        #expect(mistyped.isError)
+        #expect(mistyped.text.contains("get_graph"))
+    }
+
+    @Test func getGraphLogsTheToolNameOnly() async throws {
+        let sink = CapturingLogSink()
+        let server = graphServer()
+
+        try await Log.withSinks(debug: true, sinks: [sink]) {
+            _ = try call(server, "get_graph", ["range": "90d", "focus": "Orla"])
+            _ = try call(server, "get_graph", ["focus": "Nobody"])
+        }
+
+        #expect(sink.lines == ["INFO meeting mcp: tools/call get_graph", "INFO meeting mcp: tools/call get_graph"])
     }
 }

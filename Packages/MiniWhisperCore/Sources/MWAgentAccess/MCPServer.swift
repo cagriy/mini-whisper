@@ -1,11 +1,13 @@
 import Foundation
+import MWGraph
 import MWMeetings
 import MWSupport
+import MWVoices
 
 /// `mini-whisper mcp` (design §5.3, R21): a stdio JSON-RPC server, one message per line. It
 /// answers MCP's `initialize` handshake (2025-11-25, 2025-06-18) and the stateless 2026-07-28
 /// revision, which carries its version in each request's `_meta`. It is handed only a
-/// `MeetingReading`, so no write is reachable.
+/// `MeetingReading` and the remembered people, so no write is reachable.
 public struct MCPServer: Sendable {
     private static let statelessVersion = "2026-07-28"
     private static let handshakeVersions = ["2025-11-25", "2025-06-18"]
@@ -16,12 +18,19 @@ public struct MCPServer: Sendable {
     private let serverInfo: MCP.Implementation
     private let generator: String
     private let timeZone: TimeZone
+    private let people: [Person]
+    private let now: @Sendable () -> Date
 
-    public init(reader: any MeetingReading, version: String, timeZone: TimeZone = .current) {
+    public init(
+        reader: any MeetingReading, version: String, timeZone: TimeZone = .current,
+        people: [Person] = [], now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.reader = reader
         self.serverInfo = MCP.Implementation(name: "mini-whisper", version: version)
         self.generator = "Mini Whisper \(version)"
         self.timeZone = timeZone
+        self.people = people
+        self.now = now
     }
 
     /// Serves lines until `readLine` returns `nil` (EOF), then returns exit status 0. `write`
@@ -177,6 +186,12 @@ public struct MCPServer: Sendable {
             case .searchMeetings:
                 let arguments = try arguments(MCP.SearchArguments.self, in: data)
                 outcome = search(arguments.query.value, limit: arguments.limit)
+            case .getGraph:
+                // Arguments are optional here: none means all time and no focus.
+                let arguments = try JSONDecoder().decode(
+                    MCP.Request<MCP.CallArguments<MCP.GraphArguments>>.self, from: data
+                ).params?.arguments
+                outcome = graph(range: arguments?.range?.value, focus: arguments?.focus?.value)
             }
         } catch let error as MCP.OverlongString {
             return failure(id, .malformed(error))
@@ -217,6 +232,17 @@ public struct MCPServer: Sendable {
             let hits = MeetingSearch().search(query, in: entries.compactMap { try? reader.load($0.id) })
             return json(Array(hits.prefix(limit)))
         }
+    }
+
+    private func graph(range text: String?, focus: String?) -> Result<String, ToolError> {
+        guard let range = GraphRange(rawValue: text ?? GraphRange.all.rawValue) else {
+            return .failure(ToolError("range must be all, 12m or 90d"))
+        }
+        var calendar = Calendar.current
+        calendar.timeZone = timeZone
+        return GraphQuery.run(reader: reader, people: people, range: range, focus: focus, now: now(), calendar: calendar)
+            .mapError { ToolError($0.localizedDescription) }
+            .flatMap { json($0) }
     }
 
     private func meeting(_ text: String) -> Result<LoadedMeeting, ToolError> {
@@ -282,12 +308,13 @@ private enum RPCError: Error {
     }
 }
 
-/// The four read-only tools (design §5.3).
+/// The five read-only tools (design §5.3; v14 R30).
 private enum Tool: String, CaseIterable {
     case listMeetings = "list_meetings"
     case getTranscript = "get_transcript"
     case getSummary = "get_summary"
     case searchMeetings = "search_meetings"
+    case getGraph = "get_graph"
 
     private static let id = MCP.Property(
         type: "string", description: "The meeting's UUID, or at least its first 8 hex characters.",
@@ -346,6 +373,29 @@ private enum Tool: String, CaseIterable {
                         ),
                     ],
                     required: ["query"]
+                )
+            )
+        case .getGraph:
+            MCP.Tool(
+                name: rawValue, title: "Get graph",
+                description: "Returns the people, projects and tags of the recorded meetings as a JSON graph: "
+                    + "each node with its meeting count, every link between two nodes with the number of meetings "
+                    + "they share, strongest first, and the nodes rising and fading over the last 30 days against "
+                    + "the 30 before. With focus: that node, its neighbours, its links with the ids of the meetings "
+                    + "behind each, and the ids of its own meetings, newest first.",
+                inputSchema: MCP.Schema(
+                    properties: [
+                        "range": MCP.Property(
+                            type: "string", description: "all, 12m or 90d; default all.",
+                            maxLength: MCP.maximumStringLength
+                        ),
+                        "focus": MCP.Property(
+                            type: "string",
+                            description: "A person, project or tag by name, or a node id from an earlier result.",
+                            maxLength: MCP.maximumStringLength
+                        ),
+                    ],
+                    required: nil
                 )
             )
         }
