@@ -709,3 +709,7 @@ None — plan matches design v14 exactly.
   - A failed whole-meeting delete or rename now keeps its error message after the list reloads; `reload()` used to clear it at once (found by `aFailedDeleteReportsNothing`, fixed in `confirmDeletion` and `rename`, with `aFailedRenameKeepsItsErrorAfterTheReload` added).
   - The test-only `RefusingWrites` wrapper lives in `MeetingsListModelTests`, since `StubMeetingLibrary.swift` was outside the stage.
   - v11 plan: Stage 22's `PeopleStats.compute` keeps `people: [Person]` and keys speakers through `PersonIndex(people:)`; Stages 25 and 27 are retitled without Words, and "eleven panels" becomes "ten".
+- **Stage 15.**
+  - The rule that a hand-set or hand-cleared project sends no project list now lives once: `BackfillPrompt.request` holds it, and an internal `FilingRequest.current(for:projects:index:)` in `FilingBackfill.swift` reads the vocabulary; `MeetingController.filingRequest` calls it, and `vocabularyLimit` (150) moved there (handed forward from Stage 14).
+  - `tagged` counts a meeting whose adopted filing holds a project or a tag. A block that stores nothing, or only a new-project suggestion, sets `asked` and counts as skipped. A meeting that stopped awaiting filing mid-run, or whose `meeting.json` cannot be read, counts as skipped.
+  - A refusal skips before billing (the design's step order). A run cancelled while a request is in flight reports cancelled, not stopped, and drops the reply unbilled.
