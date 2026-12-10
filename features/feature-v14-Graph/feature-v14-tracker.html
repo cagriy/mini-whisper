@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Graph</title>
+
+  <!--
+    ===================================================================
+    feature-tracker template
+    -------------------------------------------------------------------
+    Replace every {{TOKEN}} below with HTML. Each of the four panels
+    follows the same three-part shape:
+
+        timestamp chip  →  Highlights (≤10 bullets)  →  Detail (prose)
+
+    so a reader can pick up the section at a glance and then drill in.
+    Tokens for a panel are owned by the skill that produces that panel:
+
+      Brainstorming  ←  /feature-storm
+      Design         ←  /feature-design
+      Plan           ←  /feature-plan
+      Implementation ←  /feature-implement
+      Usage          ←  usage-report (one token; see Run usage)
+
+    A skill substitutes its own panel's tokens with real HTML. For
+    any panel whose owning skill has not yet run, the currently
+    running skill substitutes the placeholder values:
+
+      {{X_AT}}        → "Awaiting /feature-<step>"
+      {{X_BULLETS}}   → <p class="empty">Not yet filled — pending /feature-<step>.</p>
+      {{X_DETAILS}}   → <p class="empty">Not yet filled — pending /feature-<step>.</p>
+
+    Header tokens (any skill substitutes if still literal):
+      {{FEATURE_VERSION}}        integer, e.g. "3"
+      {{FEATURE_TITLE}}          readable title, max 10 words
+                                 (e.g. "Add payment checkout flow")
+      {{FEATURE_SLUG}}           "feature-v3-add-payment-checkout-flow"
+      {{GENERATED_AT}}           ISO date, e.g. "2026-05-26"
+
+    Per-panel tokens:
+      Brainstorming (owned by /feature-storm):
+        {{BRAINSTORMING_AT}}        chip text — "Updated <UTC ts>"
+                                    or "Awaiting /feature-storm"
+        {{BRAINSTORMING_BULLETS}}   <ul><li>…</li>…</ul>, ≤10 items
+        {{BRAINSTORMING_DETAILS}}   free-form HTML continuing the
+                                    requirement specifics
+
+      Design (owned by /feature-design):
+        {{DESIGN_AT}}               chip text — "Updated <UTC ts>"
+                                    or "Awaiting /feature-design"
+        {{DESIGN_BULLETS}}          <ul><li>…</li>…</ul>, ≤10 highlights
+        {{DESIGN_DETAILS}}          free-form HTML rendering the
+                                    design's key sections in
+                                    increasing detail
+
+      Plan (owned by /feature-plan):
+        {{PLAN_AT}}                 chip text — "Updated <UTC ts>"
+                                    or "Awaiting /feature-plan"
+        {{PLAN_BULLETS}}            <ul><li>…</li>…</ul>, ≤10 highlights
+        {{PLAN_DETAILS}}            free-form HTML rendering the
+                                    plan's stages, coverage map,
+                                    deviations, etc.
+
+      Implementation (owned by /feature-implement):
+        {{IMPLEMENTATION_AT}}       chip text — "Updated <UTC ts>"
+                                    or "Awaiting /feature-implement"
+        {{IMPLEMENTATION_BULLETS}}  <ul><li>…</li>…</ul>, ≤10 highlights
+        {{IMPLEMENTATION_DETAILS}}  free-form HTML — stage list,
+                                    test results, coverage,
+                                    deviations, etc.
+
+      Run usage (all nine owned by usage-report — never by the
+      panel's own skill):
+        {{BRAINSTORMING_USAGE_CHIP}}, {{DESIGN_USAGE_CHIP}},
+        {{PLAN_USAGE_CHIP}}, {{IMPLEMENTATION_USAGE_CHIP}}
+                                    headline chip beside the panel's
+                                    timestamp chip, e.g.
+                                    "8m 08s · 25,924 out · 76.0 tok/s"
+        {{BRAINSTORMING_USAGE}}, {{DESIGN_USAGE}},
+        {{PLAN_USAGE}}, {{IMPLEMENTATION_USAGE}}
+                                    <div class="usage-pair"> of two
+                                    <table class="usage"> halves, below
+                                    the panel's Highlights bullets
+        {{CYCLE_USAGE}}             the whole Usage tab: the cycle's
+                                    two chips, its stage-columns table
+                                    and footnote, rewritten from the
+                                    usage log by every report and cycle
+
+      These nine are the one exception to the substitute-only-if-
+      literal rule: usage-report fills its own stage's pair and the
+      Usage tab, and blanks the other six on every run, so a re-run
+      shows the latest figures rather than a second table. Safe
+      because they have exactly one owner. Note the template has TWO
+      consumers — usage-report and bug-tracker-render, which blanks
+      all twenty-one feature-panel tokens — so adding or renaming one
+      here is a two-skill change.
+
+    Progress stepper (Storming → Design → Plan → Implement):
+      The four <li class="step" data-stage="…"> elements track stage
+      lifecycle via data-state="pending|complete". The raw template
+      ships with every step set to "pending", which renders a grey
+      "nothing started yet" view. Each feature-* skill is responsible
+      for updating its own step:
+
+        data-stage="storm"      ← /feature-storm
+        data-stage="design"     ← /feature-design
+        data-stage="plan"       ← /feature-plan
+        data-stage="implement"  ← /feature-implement
+
+      The skill flips its own step pending → complete as part of its
+      tracker update step, only when its stage file is committed (or
+      finalised). There is no in-flight "current" state — a step is
+      either not done (grey) or done (green). Edits target both
+      attributes for uniqueness:
+
+        old: data-stage="design" data-state="pending"
+        new: data-stage="design" data-state="complete"
+
+      Do NOT touch sibling steps from another skill — the stepper is
+      an additive timeline, not a global state machine.
+
+    Tracker kind (feature view vs. bug tracker):
+      The page BODY element carries an optional data-tracker-kind attr.
+
+        (absent)            → feature view: stepper, the four feature
+                              tabs and Usage are shown; the Issues tab
+                              and its panel are hidden. This is the
+                              default the feature-* skills seed via
+                              feature-resolve.
+        data-tracker-kind   → bug tracker: the stepper, the four
+          ="bugs"             feature tabs/panels and Usage are
+                              hidden; only the Issues tab/panel is
+                              shown, and the header version chip +
+                              slug are hidden. /bug-submit sets this
+                              when it generates the repo-wide
+                              bugs/bugs-tracker.html from this template.
+
+    Issues panel (owned by /bug-submit, bug tracker only):
+      Unlike the four feature panels — each filled ONCE by its owning
+      skill via {{TOKEN}} substitution — the Issues panel is a LIVING
+      list regenerated wholesale on every /bug-submit run. Its content
+      lives between three pairs of HTML-comment markers (written with
+      real comment syntax in the panel markup below), NOT in {{tokens}}.
+      The marker names — each a :START / :END pair — are:
+
+        ISSUES_AT       the "Updated <UTC>" chip text
+        ISSUES_OPEN     one .issue card per open bug (folders in
+                        bugs/), else the empty placeholder
+        ISSUES_CLOSED   one .issue card per closed bug (folders in
+                        bugs/archive/), else the empty placeholder
+
+      (Note: do NOT paste those literal comment markers into THIS doc
+      block — an inner end-of-comment would close the doc comment early.)
+
+      /bug-submit replaces everything between each START/END pair. The
+      Open/Closed counts are computed at load time from the rendered
+      cards, so the skill never writes them. Each card is a
+      details.issue[data-status="open|closed"] with a summary
+      (#N, title, severity badge, filed date) and an expandable body
+      (report sections + img screenshots referenced by RELATIVE path).
+    ===================================================================
+  -->
+
+  <style>
+    :root {
+      --bg: #f9fafb;
+      --surface: #ffffff;
+      --surface-muted: #f3f4f6;
+      --border: #e5e7eb;
+      --text: #0f172a;
+      --text-muted: #6b7280;
+      --text-subtle: #9ca3af;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+      --radius-sm: 8px;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0b0d;
+        --surface: #131316;
+        --surface-muted: #1a1a1f;
+        --border: #26262b;
+        --text: #f5f5f7;
+        --text-muted: #a1a1aa;
+        --text-subtle: #71717a;
+        --accent: #818cf8;
+        --accent-soft: rgba(129, 140, 248, 0.12);
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+        --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.32);
+      }
+    }
+
+    *,
+    *::before,
+    *::after { box-sizing: border-box; }
+
+    html, body { margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 56px 32px 96px;
+    }
+
+    /* Header --------------------------------------------------------- */
+
+    .feature-header {
+      margin-bottom: 32px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .version-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .feature-title {
+      margin: 16px 0 10px;
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.022em;
+      line-height: 1.18;
+      color: var(--text);
+    }
+
+    .feature-slug {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      padding: 3px 9px;
+      border-radius: var(--radius-sm);
+      display: inline-block;
+      border: 1px solid var(--border);
+    }
+
+    /* Progress stepper ---------------------------------------------- */
+
+    .progress-stepper {
+      display: flex;
+      list-style: none;
+      margin: 0 0 36px;
+      padding: 0;
+      gap: 0;
+    }
+
+    .step {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    /* Connector line — drawn rightward from each step except the last.
+       Coloured by THIS step's state: a complete step extends an accent
+       line toward the next; anything else extends a muted line. */
+    .step::after {
+      content: "";
+      position: absolute;
+      top: 13px;
+      left: calc(50% + 18px);
+      right: calc(-50% + 18px);
+      height: 2px;
+      background: var(--border);
+      z-index: 0;
+      transition: background 0.2s ease;
+    }
+
+    .step:last-child::after { display: none; }
+
+    .step[data-state="complete"]::after { background: var(--accent); }
+
+    .step-indicator {
+      position: relative;
+      z-index: 1;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      transition: background 0.2s ease,
+                  border-color 0.2s ease,
+                  color 0.2s ease,
+                  box-shadow 0.2s ease;
+    }
+
+    .step-check { display: none; line-height: 1; }
+    .step-number { display: inline; line-height: 1; }
+
+    .step[data-state="complete"] .step-indicator {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .step[data-state="complete"] .step-check { display: inline; }
+    .step[data-state="complete"] .step-number { display: none; }
+
+    .step-label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      text-align: center;
+      line-height: 1.25;
+    }
+
+    .step[data-state="complete"] .step-label {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Tabs ----------------------------------------------------------- */
+
+    .tabs {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      display: flex;
+      gap: 0;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: saturate(180%) blur(10px);
+      -webkit-backdrop-filter: saturate(180%) blur(10px);
+      padding-top: 4px;
+    }
+
+    .tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 18px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.15s ease;
+      border-radius: 0;
+      outline: none;
+    }
+
+    .tab:hover { color: var(--text); }
+
+    .tab:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -4px;
+      border-radius: var(--radius-sm);
+    }
+
+    .tab[aria-selected="true"] {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .tab .tab-icon {
+      width: 16px;
+      height: 16px;
+      stroke-width: 2;
+      flex-shrink: 0;
+    }
+
+    .tab-indicator {
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      height: 2px;
+      width: 0;
+      background: var(--accent);
+      border-radius: 2px 2px 0 0;
+      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                  width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+      pointer-events: none;
+    }
+
+    /* Panels --------------------------------------------------------- */
+
+    .panel { display: none; }
+
+    .panel.active {
+      display: block;
+      animation: panel-in 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @keyframes panel-in {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel-section:last-child { margin-bottom: 0; }
+
+    .section-label {
+      margin: 0 0 18px;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-subtle);
+    }
+
+    /* Bullets -------------------------------------------------------- */
+
+    .bullets ul,
+    .prose ul {
+      list-style: none;
+      margin: 0;
+      padding-left: 0;
+    }
+
+    .bullets ol,
+    .prose ol {
+      margin: 0;
+      padding-left: 24px;
+    }
+
+    .bullets ul > li,
+    .prose ul > li {
+      position: relative;
+      padding-left: 22px;
+      margin-bottom: 10px;
+    }
+
+    .bullets ul > li::before,
+    .prose ul > li::before {
+      content: "";
+      position: absolute;
+      left: 6px;
+      top: 12px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0.9;
+    }
+
+    .bullets ol > li,
+    .prose ol > li { margin-bottom: 10px; }
+
+    .bullets li:last-child,
+    .prose li:last-child { margin-bottom: 0; }
+
+    .bullets li > ul, .bullets li > ol,
+    .prose li > ul, .prose li > ol { margin-top: 8px; }
+
+    /* Prose ---------------------------------------------------------- */
+
+    .prose p { margin: 0 0 14px; }
+    .prose p:last-child { margin-bottom: 0; }
+    .prose strong { font-weight: 600; }
+
+    .prose a {
+      color: var(--accent);
+      text-decoration: none;
+      border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+      transition: border-color 0.15s ease;
+    }
+    .prose a:hover { border-bottom-color: var(--accent); }
+
+    .prose h2,
+    .prose h3,
+    .prose h4 {
+      margin: 28px 0 10px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+    }
+    .prose h2 { font-size: 20px; }
+    .prose h3 { font-size: 16px; }
+    .prose h4 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .prose h2:first-child,
+    .prose h3:first-child,
+    .prose h4:first-child { margin-top: 0; }
+
+    .prose code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: var(--surface-muted);
+      color: var(--text);
+      padding: 1.5px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+    }
+
+    .prose pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 16px 18px;
+      border-radius: var(--radius-sm);
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+      margin: 14px 0;
+    }
+    .prose pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .prose pre { background: #05050a; }
+    }
+
+    .prose blockquote {
+      margin: 14px 0;
+      padding: 10px 16px;
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+    .prose blockquote p:last-child { margin-bottom: 0; }
+
+    .prose table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 16px 0;
+      font-size: 14px;
+    }
+    .prose th,
+    .prose td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .prose th {
+      font-weight: 600;
+      color: var(--text-muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: var(--surface-muted);
+    }
+
+    .empty {
+      color: var(--text-subtle);
+      font-style: italic;
+      margin: 0;
+    }
+
+    /* Section timestamp chip --------------------------------------- */
+
+    .section-timestamp {
+      margin: 0 0 16px;
+      display: inline-block;
+      padding: 4px 12px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Run-usage chip and table (both filled by usage-report) --------- */
+
+    .chip.usage {
+      display: inline-block;
+      margin: 0 0 16px 8px;
+      padding: 4px 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* The usage fragment is two halves side by side — the small total-only
+       groups beside the token breakdown — reflowing to stacked when the panel
+       is narrow. Each half is an ordinary table.usage, so every rule below
+       applies to both unchanged. */
+    .usage-pair {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 28px;
+      align-items: flex-start;
+    }
+    .usage-pair > table.usage {
+      flex: 1 1 320px;
+      width: auto;
+      min-width: 0;
+    }
+
+    /* The usage fragment sits outside .prose, so it carries its own
+       table rules rather than inheriting the ones above. */
+    table.usage {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    table.usage th {
+      text-align: right;
+      padding: 5px 10px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-subtle);
+    }
+    table.usage td {
+      text-align: right;
+      padding: 4px 10px;
+      border-bottom: 1px solid var(--surface-muted);
+      color: var(--text-muted);
+    }
+    table.usage th:first-child,
+    table.usage td:first-child { text-align: left; }
+    table.usage td:first-child { color: var(--text); }
+    table.usage tr.grp td {
+      padding-top: 12px;
+      border-bottom: none;
+      font-weight: 600;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-subtle);
+    }
+    table.usage tr.sub td:first-child {
+      padding-left: 24px;
+      color: var(--text-subtle);
+    }
+    table.usage tr.tp td {
+      background: var(--accent-soft);
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* The Usage tab's seven-column cycle table scrolls rather than squeezes
+       on a narrow screen, so its cells never wrap. */
+    .usage-scroll { overflow-x: auto; white-space: nowrap; }
+    .usage-note {
+      margin: 12px 0 0;
+      font-size: 12px;
+      color: var(--text-subtle);
+    }
+
+    /* Footer --------------------------------------------------------- */
+
+    .feature-footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-subtle);
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+
+    /* Responsive ----------------------------------------------------- */
+
+    @media (max-width: 720px) {
+      .container { padding: 32px 18px 64px; }
+      .feature-title { font-size: 26px; }
+      .tabs { overflow-x: auto; }
+      .tabs::-webkit-scrollbar { display: none; }
+      .tab {
+        white-space: nowrap;
+        padding: 12px 12px;
+        font-size: 13.5px;
+      }
+      .panel-section { padding: 20px 18px; }
+      .progress-stepper { margin-bottom: 24px; }
+      .step-label { font-size: 11px; }
+      .step-indicator { width: 26px; height: 26px; font-size: 12px; }
+      .step::after { top: 12px; left: calc(50% + 17px); right: calc(-50% + 17px); }
+    }
+
+    /* Tracker kind — feature view (default) vs. bug tracker --------- */
+
+    /* Feature view (no data-tracker-kind): hide the Issues tab + panel. */
+    body:not([data-tracker-kind="bugs"]) .tab[data-kind="issues"],
+    body:not([data-tracker-kind="bugs"]) #panel-issues { display: none !important; }
+
+    /* Bug tracker: only the Issues tab/panel; no stepper, no feature tabs,
+       no version chip/slug in the header. */
+    body[data-tracker-kind="bugs"] .progress-stepper,
+    body[data-tracker-kind="bugs"] .feature-header .version-chip,
+    body[data-tracker-kind="bugs"] .feature-header .feature-slug,
+    body[data-tracker-kind="bugs"] .tab:not([data-kind="issues"]) { display: none; }
+
+    body[data-tracker-kind="bugs"] .panel:not(#panel-issues) { display: none !important; }
+    body[data-tracker-kind="bugs"] #panel-issues { display: block; }
+
+    /* Issues panel --------------------------------------------------- */
+
+    .issue-filter {
+      display: inline-flex;
+      gap: 4px;
+      margin: 0 0 20px;
+      padding: 4px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+
+    .issue-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .issue-tab:hover { color: var(--text); }
+
+    .issue-tab:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .issue-tab[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--accent);
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .issue-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .issue-tab[aria-pressed="false"] .issue-count {
+      background: var(--border);
+      color: var(--text-muted);
+    }
+
+    .issue-list[hidden] { display: none; }
+
+    .issue {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+    .issue:last-child { margin-bottom: 0; }
+
+    .issue-summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px;
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+    .issue-summary::-webkit-details-marker { display: none; }
+
+    .issue-summary::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid var(--text-subtle);
+      border-bottom: 2px solid var(--text-subtle);
+      transform: rotate(-45deg);
+      transition: transform 0.18s ease;
+      flex-shrink: 0;
+    }
+    .issue[open] > .issue-summary::before { transform: rotate(45deg); }
+
+    .issue-number {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .issue-title {
+      flex: 1;
+      min-width: 0;
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--text);
+    }
+
+    .issue-sev {
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      flex-shrink: 0;
+    }
+    .sev-low      { background: #ecfdf5; color: #047857; }
+    .sev-medium   { background: #fffbeb; color: #b45309; }
+    .sev-high     { background: #fef2f2; color: #b91c1c; }
+    .sev-critical { background: #b91c1c; color: #ffffff; }
+
+    @media (prefers-color-scheme: dark) {
+      .sev-low      { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+      .sev-medium   { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+      .sev-high     { background: rgba(239, 68, 68, 0.16);  color: #f87171; }
+      .sev-critical { background: #dc2626; color: #ffffff; }
+    }
+
+    .issue-date {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-subtle);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .issue-body {
+      padding: 4px 20px 22px;
+      border-top: 1px solid var(--border);
+    }
+
+    .issue-body img {
+      max-width: 100%;
+      height: auto;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      margin: 10px 0;
+      display: block;
+    }
+
+    @media (max-width: 720px) {
+      .issue-summary { flex-wrap: wrap; gap: 8px; padding: 14px 16px; }
+      .issue-title { flex-basis: 100%; order: 3; }
+      .issue-body { padding: 4px 16px 18px; }
+    }
+
+    /* Print ---------------------------------------------------------- */
+
+    @media print {
+      .tabs,
+      .tab-indicator { display: none; }
+      body[data-tracker-kind="bugs"] .panel:not(#panel-issues) { display: none !important; }
+      .issue { break-inside: avoid; }
+      .panel {
+        display: block !important;
+        page-break-after: always;
+      }
+      .panel:last-of-type { page-break-after: auto; }
+      .container { max-width: none; padding: 24px; }
+      body { background: white; color: black; }
+      .panel-section {
+        box-shadow: none;
+        border: 1px solid #ccc;
+        break-inside: avoid;
+      }
+      .progress-stepper { break-inside: avoid; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <header class="feature-header">
+      <span class="version-chip">v14</span>
+      <h1 class="feature-title">Graph</h1>
+      <code class="feature-slug">feature-v14-Graph</code>
+    </header>
+
+    <ol class="progress-stepper" aria-label="Feature progress: Storming, Design, Plan, Implement">
+      <li class="step" data-stage="storm" data-state="complete">
+        <span class="step-indicator" aria-hidden="true">
+          <span class="step-check">&#10003;</span>
+          <span class="step-number">1</span>
+        </span>
+        <span class="step-label">Storming</span>
+      </li>
+      <li class="step" data-stage="design" data-state="complete">
+        <span class="step-indicator" aria-hidden="true">
+          <span class="step-check">&#10003;</span>
+          <span class="step-number">2</span>
+        </span>
+        <span class="step-label">Design</span>
+      </li>
+      <li class="step" data-stage="plan" data-state="complete">
+        <span class="step-indicator" aria-hidden="true">
+          <span class="step-check">&#10003;</span>
+          <span class="step-number">3</span>
+        </span>
+        <span class="step-label">Plan</span>
+      </li>
+      <li class="step" data-stage="implement" data-state="pending">
+        <span class="step-indicator" aria-hidden="true">
+          <span class="step-check">&#10003;</span>
+          <span class="step-number">4</span>
+        </span>
+        <span class="step-label">Implement</span>
+      </li>
+    </ol>
+
+    <nav class="tabs" role="tablist" aria-label="Feature sections">
+      <button class="tab" role="tab" aria-selected="true"
+              aria-controls="panel-brainstorming" id="tab-brainstorming" tabindex="0">
+        <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18h6"/>
+          <path d="M10 22h4"/>
+          <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/>
+        </svg>
+        <span>Brainstorming</span>
+      </button>
+
+      <button class="tab" role="tab" aria-selected="false"
+              aria-controls="panel-design" id="tab-design" tabindex="-1">
+        <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+        </svg>
+        <span>Design</span>
+      </button>
+
+      <button class="tab" role="tab" aria-selected="false"
+              aria-controls="panel-plan" id="tab-plan" tabindex="-1">
+        <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="8" y1="6" x2="21" y2="6"/>
+          <line x1="8" y1="12" x2="21" y2="12"/>
+          <line x1="8" y1="18" x2="21" y2="18"/>
+          <line x1="3" y1="6" x2="3.01" y2="6"/>
+          <line x1="3" y1="12" x2="3.01" y2="12"/>
+          <line x1="3" y1="18" x2="3.01" y2="18"/>
+        </svg>
+        <span>Plan</span>
+      </button>
+
+      <button class="tab" role="tab" aria-selected="false"
+              aria-controls="panel-implementation" id="tab-implementation" tabindex="-1">
+        <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="16 18 22 12 16 6"/>
+          <polyline points="8 6 2 12 8 18"/>
+        </svg>
+        <span>Implementation</span>
+      </button>
+
+      <button class="tab" role="tab" aria-selected="false"
+              aria-controls="panel-usage" id="tab-usage" tabindex="-1">
+        <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3v18h18"/>
+          <line x1="8" y1="17" x2="8" y2="12"/>
+          <line x1="13" y1="17" x2="13" y2="7"/>
+          <line x1="18" y1="17" x2="18" y2="14"/>
+        </svg>
+        <span>Usage</span>
+      </button>
+
+      <button class="tab" role="tab" aria-selected="false" data-kind="issues"
+              aria-controls="panel-issues" id="tab-issues" tabindex="-1">
+        <svg class="tab-icon" xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <line x1="12" y1="8" x2="12" y2="13"/>
+          <line x1="12" y1="16.5" x2="12.01" y2="16.5"/>
+        </svg>
+        <span>Issues</span>
+      </button>
+
+      <span class="tab-indicator" aria-hidden="true"></span>
+    </nav>
+
+    <section class="panel active" role="tabpanel"
+             id="panel-brainstorming" aria-labelledby="tab-brainstorming">
+      <p class="section-timestamp">Updated 2026-12-10 16:59 UTC</p>
+      <!-- usage:BRAINSTORMING_USAGE_CHIP --><span class="chip usage">12m 52s · 30,587 out · 132.4 tok/s · $3.03</span><!-- /usage:BRAINSTORMING_USAGE_CHIP -->
+      <article class="panel-section">
+        <h2 class="section-label">Highlights</h2>
+        <div class="bullets"><ul>
+<li><strong>What.</strong> A Graph page after Timeline (sidebar row, ⌘4) with a word cloud and a graph of leading people and topics, built on this Mac from kept meetings, for the app's single user.</li>
+<li><strong>Word cloud.</strong> Lives on Graph only; Timeline's planned Words panel is withdrawn from v11. Top N words set by a remembered stepper; v11's rules stand (nouns, people's names dropped, meetings only, no dictations). A word opens Search.</li>
+<li><strong>Graph.</strong> Nodes are named people (not you, no unnamed speakers) and topics (projects and tags). A link is the meetings two nodes share. A People / Topics / Both switch, default Both.</li>
+<li><strong>Drill-down.</strong> Clicking a node re-centres the graph on it and its direct links and lists the meetings behind them; a meeting opens with Back returning to Graph.</li>
+<li><strong>Range and movers.</strong> An All time / Last 12 months / Last 90 days switch drives the cloud, the graph and a "Rising and fading" list of people and topics.</li>
+<li><strong>Tag older meetings.</strong> A one-off, user-started action: one model request per meeting summarised before 0.9.0b8, estimated cost shown first. Without it, topics cover only meetings since early December.</li>
+<li><strong>Agent access.</strong> A read-only graph command and MCP tool returning people, topics and links.</li>
+<li><strong>Opening page.</strong> The main window starts on Graph once there is a graph to show; otherwise on Meetings as today.</li>
+<li><strong>Constraints.</strong> <code>DS</code> tokens only, no shadows; node and link motion is a new recorded exception honouring Reduce Motion. No new dependency. Names and words never enter the statistics record; deleting a meeting or forgetting a person removes them. 0.9.0 waits for v11 and Graph.</li>
+<li><strong>Out, and open for design.</strong> Out: summary headings or frequent words as topics, model-labelled links, a graph line on meeting pages, a glow "stage", jumping to a filtered Meetings list, editing from the graph. Open: graph form and node cap (mockup), the "has data" threshold, where Tag older meetings lives and how it treats hand edits, the movers' baseline.</li>
+</ul></div>
+        <!-- usage:BRAINSTORMING_USAGE --><div class="usage-pair">
+<table class="usage">
+<thead><tr><th>Metric</th><th>Main</th><th>Subagents</th><th>Total</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="4">Time</td></tr>
+<tr><td>elapsed</td><td>—</td><td>—</td><td>12m 52s</td></tr>
+<tr><td>run time</td><td>—</td><td>—</td><td>5m 19s</td></tr>
+<tr class="grp"><td colspan="4">Requests</td></tr>
+<tr><td>model</td><td>20</td><td>0</td><td>20</td></tr>
+<tr><td>web_search</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>web_fetch</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="grp"><td colspan="4">Throughput</td></tr>
+<tr class="tp"><td>output tok/s</td><td>—</td><td>—</td><td>132.4</td></tr>
+</tbody>
+</table>
+<table class="usage">
+<thead><tr><th>Metric</th><th>Main</th><th>Subagents</th><th>Total</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="4">Tokens</td></tr>
+<tr><td>input_tokens</td><td>44</td><td>0</td><td>44</td></tr>
+<tr><td>output_tokens</td><td>30,587</td><td>0</td><td>30,587</td></tr>
+<tr class="sub"><td>thinking_tokens</td><td>12,707</td><td>0</td><td>12,707</td></tr>
+<tr><td>cache_write</td><td>78,826</td><td>0</td><td>78,826</td></tr>
+<tr class="sub"><td>ephemeral_1h</td><td>78,826</td><td>0</td><td>78,826</td></tr>
+<tr class="sub"><td>ephemeral_5m</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>cache_read</td><td>2,742,676</td><td>0</td><td>2,742,676</td></tr>
+</tbody>
+</table>
+</div><!-- /usage:BRAINSTORMING_USAGE -->
+      </article>
+      <article class="panel-section">
+        <h2 class="section-label">Detail</h2>
+        <div class="prose"><h3>Summary</h3>
+<p>Mini Whisper gains a Graph page after Timeline that shows what its user talks about and with whom: a word cloud of the most-used words, and a graph of the leading people and topics joined by the meetings they share. Clicking a node re-centres the graph on it and lists the meetings behind its links. A range switch narrows the page to recent work, a "Rising and fading" list shows what is gaining or losing ground, and the same graph is offered read-only to the user's AI assistant. Everything is built on the Mac from kept meetings, with no request to any service. v8 links speakers to remembered people and v13 files every new meeting under a project and tags; a one-off "Tag older meetings" action brings earlier meetings into the graph. The word cloud designed for Timeline in v11 moves here before it is built.</p>
+<h3>In scope</h3>
+<ul>
+<li><strong>Page and navigation.</strong> A Graph row after Timeline with ⌘4; a page under a display-serif title.</li>
+<li><strong>Word cloud.</strong> On Graph only. v11 panel 9 and plan Stages 23, 24 and 26 are withdrawn from v11 and built here, with v11's rules. A stepper sets N. A word opens Search.</li>
+<li><strong>Graph.</strong> Named people and topics (v13 projects and tags), linked by shared meetings. Leading nodes only. People / Topics / Both, default Both.</li>
+<li><strong>Drill-down.</strong> A clicked node becomes the centre with its direct links, beside the meetings behind them. Back returns to Graph.</li>
+<li><strong>Range switch.</strong> All time, Last 12 months, Last 90 days, followed by the cloud, the graph and the movers.</li>
+<li><strong>Rising and fading.</strong> People and topics whose share of meetings grew or shrank most against the period before.</li>
+<li><strong>Tag older meetings.</strong> User-started, one model request per meeting summarised before 0.9.0b8, estimated cost shown first.</li>
+<li><strong>Agent access.</strong> A read-only graph command and MCP tool.</li>
+<li><strong>Opening page.</strong> Graph when it has data, otherwise Meetings.</li>
+<li><strong>Motion.</strong> A recorded design-language exception that honours Reduce Motion.</li>
+</ul>
+<h3>Out of scope / deferred</h3>
+<ul>
+<li>A word cloud on the Timeline page.</li>
+<li>Summary headings or frequent cloud words as topic nodes.</li>
+<li>A node for the user, and nodes for unnamed speakers.</li>
+<li>Dictated text in the word cloud.</li>
+<li>Links labelled by the model.</li>
+<li>A line on meeting pages showing what was last discussed with the people present.</li>
+<li>A distinct darker graph panel with glow and gradients.</li>
+<li>Jumping from a node to a filtered Meetings list, and a people filter on that list.</li>
+<li>Editing from the graph: renaming or merging people, projects or tags.</li>
+<li>A setting for the opening page.</li>
+</ul>
+<h3>Technical direction</h3>
+<ul>
+<li><strong>Local and free.</strong> Cloud, graph and movers are computed on the Mac. Only Tag older meetings sends requests, and only when started by the user.</li>
+<li><strong>No new dependency.</strong> The graph is laid out and drawn with Apple frameworks or by hand; <code>MiniWhisperCore</code> stays dependency-free.</li>
+<li><strong>Platform.</strong> macOS 14, arm64, Swift 6 strict concurrency; rules in the core package under Swift Testing.</li>
+<li><strong>Numbers-only record.</strong> No name or word enters the statistics record; deleting a meeting or forgetting a person removes them.</li>
+<li><strong>Counting and filing rules.</strong> Test calls and recordings under a minute are left out. Tag older meetings respects hand-set projects and removed tags, and records its spend with a purpose.</li>
+<li><strong>Agent access stays read-only.</strong></li>
+<li><strong>Design language.</strong> <code>DS</code> tokens only, no shadows inside a window; graph motion and new components recorded in DESIGN.md.</li>
+<li><strong>App state.</strong> N, the range and the People / Topics / Both choice live in <code>config.json</code>.</li>
+<li><strong>Release.</strong> 0.9.0 is held until v11 (People and Quality) and v14 are complete; v11's design and plan are amended for the withdrawn Words panel.</li>
+<li><strong>Public repository.</strong> No name, word or figure from a real Mac in docs, mockups or fixtures.</li>
+</ul></div>
+      </article>
+    </section>
+
+    <section class="panel" role="tabpanel"
+             id="panel-design" aria-labelledby="tab-design" hidden>
+      <p class="section-timestamp">Updated 2026-12-10 18:49 UTC</p>
+      <!-- usage:DESIGN_USAGE_CHIP --><span class="chip usage">1h 49m 33s · 270,564 out · 166.5 tok/s · $29.82</span><!-- /usage:DESIGN_USAGE_CHIP -->
+      <article class="panel-section">
+        <h2 class="section-label">Highlights</h2>
+        <div class="bullets"><ul>
+<li><strong>Page.</strong> Graph is a destination after Timeline: sidebar row, ⌘4 and a "Graph…" menu row. The storm's opening-page rule is dropped, because the window has no starting page: every opening names its page.</li>
+<li><strong>Graph.</strong> People, projects and tags as bare figures (blue person, teal folder, amber lightbulb) joined by the meetings they share. 12 people and 12 topics in Both, 24 otherwise; a 2D / 3D switch, 2D by default.</li>
+<li><strong>Focus.</strong> A clicked node sits in the centre with up to 12 neighbours and the meetings behind them. Clicking a neighbour walks on; Back and Esc step back.</li>
+<li><strong>People rule.</strong> Linked speakers are their remembered person; an unlinked speaker whose name matches exactly one remembered person joins that person; the rest group by name. v11's People panel will use the same rule.</li>
+<li><strong>Rising and fading.</strong> The last 30 days against the 30 before, whatever the range shows; up to 3 rising and 3 fading.</li>
+<li><strong>Words.</strong> v11's word cloud moves here with its word-count stages; a stepper sets 20 to 100 words; a word opens Search.</li>
+<li><strong>Tag older meetings.</strong> A row in Settings › Meetings: each untagged meeting's summary goes to Claude Sonnet 5.5 once, under v13's filing rules, after a confirmation that states the estimated cost. Runs stop on an error and resume.</li>
+<li><strong>Agents.</strong> <code>mini-whisper meetings graph</code> and the MCP tool <code>get_graph</code> return every node and link in a range plus Rising and fading, read-only, without words.</li>
+<li><strong>Code.</strong> One new core module, <code>MWGraph</code>, holds every graph rule and the layout; the page draws it in a SwiftUI Canvas with no new dependency and no name in the statistics record.</li>
+<li><strong>Order.</strong> v14 is built before v11's People and Quality panels; 0.9.0 waits for both.</li>
+</ul></div>
+        <!-- usage:DESIGN_USAGE --><div class="usage-pair">
+<table class="usage">
+<thead><tr><th>Metric</th><th>Main</th><th>Subagents</th><th>Total</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="4">Time</td></tr>
+<tr><td>elapsed</td><td>—</td><td>—</td><td>1h 49m 33s</td></tr>
+<tr><td>run time</td><td>—</td><td>—</td><td>44m 27s</td></tr>
+<tr class="grp"><td colspan="4">Requests</td></tr>
+<tr><td>model</td><td>128</td><td>0</td><td>128</td></tr>
+<tr><td>web_search</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>web_fetch</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="grp"><td colspan="4">Throughput</td></tr>
+<tr class="tp"><td>output tok/s</td><td>—</td><td>—</td><td>166.5</td></tr>
+</tbody>
+</table>
+<table class="usage">
+<thead><tr><th>Metric</th><th>Main</th><th>Subagents</th><th>Total</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="4">Tokens</td></tr>
+<tr><td>input_tokens</td><td>264</td><td>0</td><td>264</td></tr>
+<tr><td>output_tokens</td><td>270,564</td><td>0</td><td>270,564</td></tr>
+<tr class="sub"><td>thinking_tokens</td><td>109,671</td><td>0</td><td>109,671</td></tr>
+<tr><td>cache_write</td><td>545,045</td><td>0</td><td>545,045</td></tr>
+<tr class="sub"><td>ephemeral_1h</td><td>545,045</td><td>0</td><td>545,045</td></tr>
+<tr class="sub"><td>ephemeral_5m</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>cache_read</td><td>51,363,785</td><td>0</td><td>51,363,785</td></tr>
+</tbody>
+</table>
+</div><!-- /usage:DESIGN_USAGE -->
+      </article>
+      <article class="panel-section">
+        <h2 class="section-label">Detail</h2>
+        <div class="prose">
+<p>Accepted mockups: <a href="./mockups/mockup-v14-overview.html">Graph page</a> (<a href="https://claude.ai/artifact/5khx5Tv5W9JVtHFxxFfBwR">artifact</a>), <a href="./mockups/mockup-v14-topic-icons.html#folder-and-lightbulb">Topic icons › Folder and lightbulb</a> (<a href="https://claude.ai/artifact/R6unSgA12vP64pKE8xAYip#folder-and-lightbulb">artifact</a>), <a href="./mockups/mockup-v14-settings-five-rows.html#compact-sections">Settings with five rows › Compact sections</a> (<a href="https://claude.ai/artifact/1UekkUAx2JZkS5MNW3nEZx#compact-sections">artifact</a>). Design language: <a href="../../DESIGN.md">DESIGN.md</a>, <a href="../../design/specimen.html">specimen</a> (<a href="https://claude.ai/artifact/WwtdFm3B6EEUxCKMZ3b4PB">artifact</a>). Full text: <a href="./feature-design-v14-Graph.md">feature-design-v14-Graph.md</a>.</p>
+
+<h3>Summary</h3>
+<p>Mini Whisper gains a Graph page after Timeline. It shows the people, projects and tags its user meets most as a network joined by the meetings they share, in 2D or 3D. Clicking a node puts it in the centre with the meetings behind it. Under the graph sit Rising and fading and the word cloud that v11 designed for Timeline and never built. A one-off Tag older meetings action in Settings files the meetings summarised before v13. The same graph is offered read-only to the user's AI assistant. Everything but Tag older meetings is computed on the Mac from kept meetings.</p>
+
+<h3>Goals and non-goals</h3>
+<ul>
+<li><strong>Goals.</strong> The page and its three ways in; a network with People / Topics / Both and 2D / 3D; a focus view per node; a range switch for the graph and the cloud; Rising and fading over a fixed 30-day window; a word cloud of the top N nouns; Tag older meetings; the read-only <code>graph</code> command and <code>get_graph</code> tool; one people rule shared with v11.</li>
+<li><strong>Non-goals.</strong> An opening page; a cloud on Timeline; meetings, headings or cloud words as nodes; a node for the user or unnamed speakers; model-labelled links; a glowing graph panel; editing from the graph; words or settings in agent access; a separate spend series; v11's People and Quality panels, which follow v14.</li>
+</ul>
+
+<h3>Design</h3>
+<h4>Components</h4>
+<table>
+<tr><th>Where</th><th>What</th></tr>
+<tr><td><code>MWGraph</code> (new)</td><td><code>PersonIndex</code>, <code>MeetingFacet</code>, <code>GraphRange</code>, <code>MeetingGraph</code>, <code>GraphCut</code>, <code>GraphFocus</code>, <code>Movers</code>, <code>GraphLayout</code>, <code>GraphProjection</code>, <code>GraphQuery</code>. Pure, no UI framework.</td></tr>
+<tr><td><code>MWStats</code></td><td><code>WordTally</code>, <code>WordCache</code>, <code>WordCloud</code> and the reconciler's word step, taken over from v11 Stages 23, 24 and 26.</td></tr>
+<tr><td><code>MWMeetingPipeline</code></td><td><code>BackfillPrompt</code>, <code>BackfillSurvey</code>, <code>FilingBackfill</code>.</td></tr>
+<tr><td><code>MWMeetings</code>, <code>MWVoices</code></td><td><code>MeetingReading.meeting(_:)</code>, <code>Meeting.awaitsFiling</code>, <code>MeetingFiling.asked</code>, <code>Billing.filingCostUSD</code>, <code>MeetingStore.amend</code>, <code>VoiceStore.readPeople</code>.</td></tr>
+<tr><td><code>MWAgentAccess</code></td><td>The <code>graph</code> command and the <code>get_graph</code> tool.</td></tr>
+<tr><td><code>App/Graph/</code></td><td><code>GraphModel</code>, <code>GraphSource</code> with an in-memory facet cache, <code>GraphScene</code>, <code>GraphMotion</code>, <code>GraphPage</code>, <code>GraphPanel</code>, <code>GraphCanvas</code>, <code>MoversPanel</code>, <code>WordsPanel</code>; <code>GraphFigure</code> and <code>WordCloudView</code> in <code>App/Design/</code>; <code>BackfillModel</code> in Settings.</td></tr>
+</table>
+
+<h4>Data</h4>
+<ul>
+<li>Counted meetings: kept, ended, not a test call, 60 s or more, started inside the range.</li>
+<li>Node ids: <code>person:&lt;uuid&gt;</code>, <code>name:&lt;folded name&gt;</code>, <code>project:&lt;name&gt;</code>, <code>tag:&lt;tag&gt;</code>. A node's weight is its meetings; a link's weight is the meetings two nodes share. Every pair that shares a meeting is linked.</li>
+<li><code>meeting.json</code> gains <code>filing.asked</code> and <code>billing.filingCostUSD</code>, written only when set. <code>config.json</code> gains <code>graph_range</code>, <code>graph_nodes</code>, <code>graph_view</code> and <code>graph_cloud_words</code>. <code>word-counts.json</code> is v11's file. Nothing graph-shaped is written to disk.</li>
+</ul>
+
+<h4>Page</h4>
+<ul>
+<li>The 736 px column: the title, a sub line with the range switch, then People and topics, Rising and fading and Words as Timeline panels.</li>
+<li>Whole view: a layout settled before drawing, so the same graph gives the same picture. Hover lights a node's links. 3D shows depth by size and opacity, follows a drag, and makes one slow turn then rests.</li>
+<li>Focus view: the centre on a hairline orbit, neighbours with their shared counts beside the multiple-person meeting mark, the meeting list to the right or below.</li>
+<li>Motion: 0.9 s opening, 0.5 s re-centre, 0.7 s between 2D and 3D; none with Reduce Motion or on a return from a meeting.</li>
+<li>Settings sidebar: section rows at 24 pt and flush, so five destination rows and eleven sections fit at 900 × 600.</li>
+</ul>
+
+<h4>Tag older meetings</h4>
+<ul>
+<li>Candidates: kept, ended, not a test call, summarised, neither project nor tags, no filing request answered yet.</li>
+<li>One request a meeting, one at a time: title, summary, project list and tags in use, under v13's filing rule. The reply is stored only through v13's validation.</li>
+<li>A request error stops the run with its reason; a refusal, a reply with no block and a meeting open in a page are skipped. Starting again continues.</li>
+<li>Billed with the summary purpose and added to the meeting's cost.</li>
+</ul>
+
+<h4>Security</h4>
+<ul>
+<li>Only Tag older meetings opens a connection, after a confirmation that says what is sent.</li>
+<li>Titles and summaries enter the request escaped inside tagged blocks; the reply is untrusted.</li>
+<li>Agents gain two reads and no write; <code>voices.json</code> is decoded without being moved; they still hold no config.</li>
+<li>No name, word, project or tag enters <code>stats/</code> or a log.</li>
+</ul>
+
+<h4>Testing</h4>
+<p>Each pure component has its own Swift Testing suite in a new <code>MWGraphTests</code> target; the backfill runs against <code>FakeSummarizer</code>; app suites cover the model, the scene's frames on <code>ManualClock</code> and the Settings row's states. Acceptance is by hand on a beta against the three mockups.</p>
+
+<h3>Risks</h3>
+<ul>
+<li>Topics stay thin until Tag older meetings is run; the page points to it.</li>
+<li>A wrong speaker name or filing shows as a confident node and reaches the agent; fixing the meeting fixes the graph.</li>
+<li>Joining by name can merge two people of one first name; only when exactly one remembered person has it.</li>
+<li>The 3D view may add little; it is off by default and tokens only.</li>
+<li>The Settings sidebar has 2 pt to spare while a meeting records.</li>
+<li>0.9.0 now waits for v14 as well as v11.</li>
+</ul>
+
+<h3>Rollout</h3>
+<ol>
+<li>Phase A: <code>MWGraph</code>, word counts, config keys, agent access, v11 document amendments.</li>
+<li>Phase B: Tag older meetings.</li>
+<li>Phase C: navigation and the page, 2D then 3D.</li>
+<li>Then v11's People and Quality, then 0.9.0.</li>
+</ol>
+<p>Each phase is cut as a 0.9.0 beta. A bad beta is pulled from the appcast or followed by the next one.</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="panel" role="tabpanel"
+             id="panel-plan" aria-labelledby="tab-plan" hidden>
+      <p class="section-timestamp">Updated 2026-12-10 19:06 UTC</p>
+      <!-- usage:PLAN_USAGE_CHIP --><span class="chip usage">16m 31s · 119,018 out · 124.2 tok/s · $7.19</span><!-- /usage:PLAN_USAGE_CHIP -->
+      <article class="panel-section">
+        <h2 class="section-label">Highlights</h2>
+        <div class="bullets"><ul>
+<li>Phase A (Stages 1–13): <code>MWGraph</code> rules — people rule, ranges, facets, graph, cut, focus, movers, layout, projection, agent query — plus <code>meeting(_:)</code>, <code>readPeople</code>, the filing marker and cost, config keys and v11's word components.</li>
+<li>Stage 9: <code>mini-whisper meetings graph</code> and <code>get_graph</code>, read-only.</li>
+<li>Stage 13: <code>word-counts.json</code> lands with its delete hook, Reset and Settings disclosure; v11's documents amended.</li>
+<li>Phase B (Stages 14–16): request and survey, the <code>FilingBackfill</code> actor, then the Settings row and dialog.</li>
+<li>Phase C (Stages 17–24): DS colours, source and model, scene and motion, navigation with a page shell, 2D panel, Rising and fading and Words, 3D, docs and acceptance.</li>
+<li>Test-first in every host-testable stage; UI stages rest on host-tested rules and name their manual check.</li>
+<li>15 batches; Batches 3–6 run core stages in parallel, one app-test stage per batch.</li>
+<li>Critical path: 15 of 24 stages (Stage 1 → 2 → 3 → 4 → 6 → 8 → 9 → 17 → … → 24).</li>
+<li>Deviations from the design: none.</li>
+</ul></div>
+        <!-- usage:PLAN_USAGE --><div class="usage-pair">
+<table class="usage">
+<thead><tr><th>Metric</th><th>Main</th><th>Subagents</th><th>Total</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="4">Time</td></tr>
+<tr><td>elapsed</td><td>—</td><td>—</td><td>16m 31s</td></tr>
+<tr><td>run time</td><td>—</td><td>—</td><td>16m 31s</td></tr>
+<tr class="grp"><td colspan="4">Requests</td></tr>
+<tr><td>model</td><td>7</td><td>86</td><td>93</td></tr>
+<tr><td>web_search</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>web_fetch</td><td>0</td><td>0</td><td>0</td></tr>
+<tr class="grp"><td colspan="4">Throughput</td></tr>
+<tr class="tp"><td>output tok/s</td><td>—</td><td>—</td><td>124.2</td></tr>
+</tbody>
+</table>
+<table class="usage">
+<thead><tr><th>Metric</th><th>Main</th><th>Subagents</th><th>Total</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="4">Tokens</td></tr>
+<tr><td>input_tokens</td><td>20</td><td>174</td><td>194</td></tr>
+<tr><td>output_tokens</td><td>20,193</td><td>98,825</td><td>119,018</td></tr>
+<tr class="sub"><td>thinking_tokens</td><td>312</td><td>37,257</td><td>37,569</td></tr>
+<tr><td>cache_write</td><td>32,476</td><td>278,672</td><td>311,148</td></tr>
+<tr class="sub"><td>ephemeral_1h</td><td>32,476</td><td>0</td><td>32,476</td></tr>
+<tr class="sub"><td>ephemeral_5m</td><td>0</td><td>278,672</td><td>278,672</td></tr>
+<tr><td>cache_read</td><td>683,954</td><td>15,085,923</td><td>15,769,877</td></tr>
+</tbody>
+</table>
+</div><!-- /usage:PLAN_USAGE -->
+      </article>
+      <article class="panel-section">
+        <h2 class="section-label">Detail</h2>
+        <div class="prose"><h3>Overview</h3>
+<p>24 stages in the design's three phases. Phase A (1–13) lays every core rule in a new <code>MWGraph</code> module and its neighbours, the agent command and tool, and the app's word-count file; Phase B (14–16) builds Tag older meetings; Phase C (17–24) builds the page. Every rule is host-tested before SwiftUI consumes it.</p>
+<h3>Stages</h3>
+<h4>Stage 1 — <code>MWGraph</code> module, the people rule and the ranges</h4><p>Register the module; R6 and the range dates. <em>Touches:</em> Package.swift, PersonIndex.swift, MeetingFacet.swift (SpeakerRef), GraphRange.swift.</p>
+<h4>Stage 2 — <code>MeetingReading.meeting(_:)</code> and <code>VoiceStore.readPeople</code></h4><p>Read meeting.json alone; read people without touching voices.json. <em>Touches:</em> MeetingStore.swift, AgentMeetings.swift, MeetingReconciler.swift, VoiceStore.swift.</p>
+<h4>Stage 3 — Filing marker, filing cost and <code>amend</code></h4><p><code>asked</code>, <code>awaitsFiling</code>, <code>filingCostUSD</code> in every summary-spend sum. <em>Touches:</em> MeetingFiling.swift, MeetingModel.swift, MeetingStore.swift, MeetingFigures.swift, StatsSeed.swift, MeetingController.swift.</p>
+<h4>Stage 4 — <code>MeetingFacet</code> and <code>MeetingGraph</code></h4><p>Nodes and links in rank order (R4, R5, R7, R8). <em>Touches:</em> MeetingFacet.swift, MeetingGraph.swift, MWTestSupport/GraphFixtures.swift.</p>
+<h4>Stage 5 — <code>GraphCut</code> and <code>GraphFocus</code></h4><p>The whole view's cut and the focus data (R9, R10). <em>Touches:</em> GraphCut.swift, GraphFocus.swift.</p>
+<h4>Stage 6 — <code>Movers</code></h4><p>Rising and fading over fixed 30-day windows (R15, R16). <em>Touches:</em> Movers.swift.</p>
+<h4>Stage 7 — <code>GraphLayout</code> and <code>GraphProjection</code></h4><p>Settled 2D/3D positions, orbit, sphere, camera. <em>Touches:</em> GraphLayout.swift, GraphProjection.swift.</p>
+<h4>Stage 8 — <code>GraphQuery</code></h4><p>The agent's JSON answer and focus form (R30, R31). <em>Touches:</em> GraphQuery.swift, MWTestSupport/GraphLibrary.swift.</p>
+<h4>Stage 9 — <code>meetings graph</code> and <code>get_graph</code></h4><p>CLI command and MCP tool. <em>Touches:</em> Package.swift, MeetingsCLI.swift, MCPServer.swift, App/AgentCommand.swift.</p>
+<h4>Stage 10 — Config keys</h4><p><code>graph_range</code>, <code>graph_nodes</code>, <code>graph_view</code>, <code>graph_cloud_words</code>. <em>Touches:</em> Config.swift.</p>
+<h4>Stage 11 — <code>WordTally</code> and <code>WordCloud</code></h4><p>Nouns, topics and the top-N cloud (R18, R19). <em>Touches:</em> WordTally.swift, WordCloud.swift.</p>
+<h4>Stage 12 — <code>WordCache</code> and the reconciler's word step</h4><p>word-counts.json kept in step (R20). <em>Touches:</em> WordCache.swift, MeetingReconciler.swift.</p>
+<h4>Stage 13 — Word counts in the app; Phase A documents</h4><p>Delete hook, Reset, Settings line; v11 amendments; CLAUDE.md. <em>Touches:</em> MeetingsListModel.swift, AppDelegate.swift, StatisticsSection.swift, v11 design and plan, CLAUDE.md.</p>
+<h4>Stage 14 — <code>BackfillPrompt</code> and <code>BackfillSurvey</code></h4><p>Request text and cost estimate (R22, R23, R25). <em>Touches:</em> FilingPrompt.swift, BackfillPrompt.swift, BackfillSurvey.swift.</p>
+<h4>Stage 15 — <code>FilingBackfill</code></h4><p>One cancellable, resumable run (R23–R29). <em>Touches:</em> FilingBackfill.swift.</p>
+<h4>Stage 16 — Tag older meetings in Settings</h4><p>Row, dialog, progress and result lines, wired. <em>Touches:</em> BackfillModel.swift, SettingsModel.swift, ProjectsCard.swift, MainView.swift, MainWindowModel.swift, MeetingCoordinator.swift, MeetingWindowModel.swift, AppDelegate.swift.</p>
+<h4>Stage 17 — DS graph colours and figures</h4><p><code>DS.Colors.graph</code>, <code>graphSoft</code>, <code>link(weight:)</code>, <code>GraphFigure</code>. <em>Touches:</em> project.yml, DS.swift, GraphFigure.swift.</p>
+<h4>Stage 18 — <code>GraphSource</code> and <code>GraphModel</code></h4><p>Content off the main actor; range, kinds, view, N, focus stack. <em>Touches:</em> App/Graph/GraphSource.swift, GraphModel.swift.</p>
+<h4>Stage 19 — <code>GraphScene</code> and <code>GraphMotion</code></h4><p>Transitions, 2D↔3D and the one turn, on explicit times. <em>Touches:</em> App/Graph/GraphScene.swift, GraphMotion.swift.</p>
+<h4>Stage 20 — Navigation, sidebar and page shell</h4><p>Row, ⌘4, menu row, back label, Esc, compact Settings rows. <em>Touches:</em> MainNavigationModel, MainWindowModel, MainView, SidebarView, MainWindowController, MenuModel, StatusItemController, AppDelegate, GraphPage.swift.</p>
+<h4>Stage 21 — People and topics panel in 2D</h4><p>Canvas, focus, list, hover, pointer, accessibility. <em>Touches:</em> GraphPanel.swift, GraphCanvas.swift.</p>
+<h4>Stage 22 — Rising and fading, and Words</h4><p>The two lower panels and <code>WordCloudView</code>. <em>Touches:</em> MoversPanel.swift, WordsPanel.swift, WordCloudView.swift.</p>
+<h4>Stage 23 — The 3D view</h4><p>Switch, depth drawing, drag, one turn. <em>Touches:</em> GraphPanel.swift, GraphCanvas.swift.</p>
+<h4>Stage 24 — Phase C documents and acceptance</h4><p>README, CLAUDE.md layout, the design's acceptance. <em>Touches:</em> README.md, CLAUDE.md.</p>
+<h3>Requirements coverage map</h3>
+<table><thead><tr><th>Req</th><th>Stages</th></tr></thead><tbody><tr><td>R1</td><td>20</td></tr><tr><td>R2</td><td>20</td></tr><tr><td>R3</td><td>18, 20</td></tr><tr><td>R4</td><td>4, 8, 18</td></tr><tr><td>R5</td><td>4</td></tr><tr><td>R6</td><td>1</td></tr><tr><td>R7</td><td>4</td></tr><tr><td>R8</td><td>4, 18, 21</td></tr><tr><td>R9</td><td>5</td></tr><tr><td>R10</td><td>5, 18, 21</td></tr><tr><td>R11</td><td>18, 21</td></tr><tr><td>R12</td><td>7, 19, 23</td></tr><tr><td>R13</td><td>1, 18, 20</td></tr><tr><td>R14</td><td>18, 20, 21</td></tr><tr><td>R15</td><td>6</td></tr><tr><td>R16</td><td>6</td></tr><tr><td>R17</td><td>18, 22</td></tr><tr><td>R18</td><td>11, 18, 22</td></tr><tr><td>R19</td><td>11, 22</td></tr><tr><td>R20</td><td>12, 13</td></tr><tr><td>R21</td><td>18, 22</td></tr><tr><td>R22</td><td>3, 14</td></tr><tr><td>R23</td><td>14, 15</td></tr><tr><td>R24</td><td>15</td></tr><tr><td>R25</td><td>14, 16</td></tr><tr><td>R26</td><td>15, 16</td></tr><tr><td>R27</td><td>15, 16</td></tr><tr><td>R28</td><td>15, 16</td></tr><tr><td>R29</td><td>3, 15, 16</td></tr><tr><td>R30</td><td>8, 9</td></tr><tr><td>R31</td><td>8, 9</td></tr><tr><td>R32</td><td>9, 15, 18</td></tr><tr><td>R33</td><td>1, 7, 21 (all)</td></tr><tr><td>R34</td><td>10, 18</td></tr><tr><td>R35</td><td>19, 21, 23</td></tr><tr><td>R36</td><td>18, 19, 21</td></tr><tr><td>R37</td><td>21, 22</td></tr><tr><td>R38</td><td>17, 20–23</td></tr><tr><td>R39</td><td>3, 10</td></tr><tr><td>R40</td><td>13, 16, 24</td></tr></tbody></table>
+<h3>Cross-cutting concerns</h3>
+<ul><li><strong>Security:</strong> only Stage 16 opens a network path, with its confirmation dialog in the same stage; untrusted text escaped in tagged blocks; agents gain reads only; word counts land with deletion, Reset and disclosure; logs carry counts only.</li>
+<li><strong>Performance:</strong> content built detached with a facet cache; layout per cut or size; the canvas pauses at rest.</li>
+<li><strong>Observability:</strong> <code>graph:</code>, reconcile word counts, <code>filing backfill:</code>, <code>cli: graph</code>, <code>mcp: tools/call get_graph</code>.</li>
+<li><strong>Compatibility:</strong> two optional meeting.json values and four config keys, all with fallbacks; schema and figures version unchanged.</li></ul>
+<h3>Verification</h3>
+<p>Both suites green, then the design's acceptance on a beta: navigation and return, graph and focus in 2D and 3D, movers, cloud and Search, one Tag older meetings run with cancel and resume, the agent's JSON, no network while browsing, counts-only logs, Reduce Motion and VoiceOver.</p>
+<h3>Execution schedule</h3>
+<table><thead><tr><th>Batch</th><th>Stages</th><th>Mode</th><th>Why</th></tr></thead><tbody><tr><td>1</td><td>1</td><td>serial</td><td>convention-establishing registration</td></tr><tr><td>2</td><td>2</td><td>serial</td><td>shared protocol widening</td></tr><tr><td>3</td><td>3, 10, 11</td><td>parallel</td><td>disjoint core files, no shared names or registration</td></tr><tr><td>4</td><td>4, 12, 14</td><td>parallel</td><td>disjoint core files; each needs Batch 3 only</td></tr><tr><td>5</td><td>5, 6, 7, 13, 15</td><td>parallel</td><td>disjoint files; only Stage 13 runs the app test host</td></tr><tr><td>6</td><td>8, 16</td><td>parallel</td><td>disjoint; only Stage 16 runs the app test host</td></tr><tr><td>7</td><td>9</td><td>serial</td><td>shared initialisers and a Package.swift edge</td></tr><tr><td>8</td><td>17</td><td>serial</td><td>project.yml; app test host</td></tr><tr><td>9</td><td>18</td><td>serial</td><td>app test host</td></tr><tr><td>10</td><td>19</td><td>serial</td><td>app test host</td></tr><tr><td>11</td><td>20</td><td>serial</td><td>consumes GraphModel; exhaustive switch sites</td></tr><tr><td>12</td><td>21</td><td>serial</td><td>consumes page shell and scene</td></tr><tr><td>13</td><td>22</td><td>serial</td><td>edits GraphPage after Stage 21</td></tr><tr><td>14</td><td>23</td><td>serial</td><td>edits panel and canvas after Stage 21</td></tr><tr><td>15</td><td>24</td><td>serial</td><td>docs and acceptance</td></tr></tbody></table>
+<p><strong>Critical path:</strong> Stage 1 → 2 → 3 → 4 → 6 → 8 → 9 → 17 → 18 → 19 → 20 → 21 → 22 → 23 → 24 (15 of 24 stages).</p>
+<h3>Planning decisions taken</h3>
+<ol><li><code>MeetingReading.meeting(_:)</code> gets a default implementation, so no conformer changes.</li><li><code>MeetingsCLI</code> and <code>MCPServer</code> take <code>people</code> with a default.</li><li>Config keys are validated strings in <code>MWConfig</code> (it cannot import <code>MWGraph</code>).</li><li><code>asked</code>, <code>awaitsFiling</code>, <code>filingCostUSD</code> and <code>amend</code> move to Phase A; a simulation broke no test.</li><li><code>SpeakerRef</code> lands in Stage 1 for <code>PersonIndex</code>.</li><li>R4's filter is one helper, <code>MeetingFacet.counted</code>.</li><li><code>GraphQuery</code> filters on each meeting.json.</li><li>Shared test builders <code>GraphFixtures</code> and <code>GraphLibrary</code> in <code>MWTestSupport</code>.</li><li><code>MeetingWindowModel</code>'s cost sum lands in Stage 16.</li><li><code>GraphSourceTests</code> added.</li><li><code>GraphScene</code> is pure over elapsed time.</li><li>Navigation after model, source and scene, with a page shell.</li><li><code>BackfillModel</code> held by <code>SettingsModel</code>.</li><li>Documents split by phase; CHANGELOG by <code>/feature-implement</code>.</li><li>Core stages parallel in worktrees; one app-test stage per batch.</li><li>Design fact corrections: three <code>MeetingsListModel.Dependencies</code> sites, <code>OneMeeting</code> conformer, <code>apply</code> at <code>:133</code>.</li></ol>
+<h3>Deviations from the design</h3>
+<p>None — plan matches design v14 exactly.</p></div>
+      </article>
+    </section>
+
+    <section class="panel" role="tabpanel"
+             id="panel-implementation" aria-labelledby="tab-implementation" hidden>
+      <p class="section-timestamp">Awaiting /feature-implement</p>
+      <!-- usage:IMPLEMENTATION_USAGE_CHIP --><!-- /usage:IMPLEMENTATION_USAGE_CHIP -->
+      <article class="panel-section">
+        <h2 class="section-label">Highlights</h2>
+        <div class="bullets"><p class="empty">Not yet filled — pending /feature-implement.</p></div>
+        <!-- usage:IMPLEMENTATION_USAGE --><!-- /usage:IMPLEMENTATION_USAGE -->
+      </article>
+      <article class="panel-section">
+        <h2 class="section-label">Detail</h2>
+        <div class="prose"><p class="empty">Not yet filled — pending /feature-implement.</p></div>
+      </article>
+    </section>
+
+    <section class="panel" role="tabpanel"
+             id="panel-usage" aria-labelledby="tab-usage" hidden>
+      <!-- usage:CYCLE_USAGE --><p class="section-timestamp">3 of 4 stages · 3 runs</p>
+<span class="chip usage">$40.04 · 2h 18m 56s · 420,169 out</span>
+<article class="panel-section">
+<h2 class="section-label">Cycle usage</h2>
+<div class="usage-scroll"><table class="usage">
+<thead><tr><th>Metric</th><th>Storm</th><th>Design</th><th>Plan</th><th>Implement</th><th>Total</th><th>Cost</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="7">Tokens</td></tr>
+<tr><td>input</td><td>44</td><td>264</td><td>194</td><td>—</td><td>502</td><td>$0.00</td></tr>
+<tr><td>cache write 1h</td><td>78,826</td><td>545,045</td><td>32,476</td><td>—</td><td>656,347</td><td>$10.24</td></tr>
+<tr><td>cache write 5m</td><td>0</td><td>0</td><td>278,672</td><td>—</td><td>278,672</td><td>$1.39</td></tr>
+<tr><td>cache read</td><td>2,742,676</td><td>51,363,785</td><td>15,769,877</td><td>—</td><td>69,876,338</td><td>$13.98</td></tr>
+<tr><td>output</td><td>30,587</td><td>270,564</td><td>119,018</td><td>—</td><td>420,169</td><td>$14.43</td></tr>
+<tr class="sub"><td>thinking</td><td>12,707</td><td>109,671</td><td>37,569</td><td>—</td><td>159,947</td><td>—</td></tr>
+<tr><td>web searches</td><td>0</td><td>0</td><td>0</td><td>—</td><td>0</td><td>$0.00</td></tr>
+<tr class="tp"><td>cost</td><td>$3.03</td><td>$29.82</td><td>$7.19</td><td>—</td><td></td><td>$40.04</td></tr>
+<tr class="grp"><td colspan="7">Run</td></tr>
+<tr><td>model</td><td>fable-5-2</td><td>fable-5-2</td><td>opus-5-5</td><td>—</td><td></td><td></td></tr>
+<tr><td>runs</td><td>1</td><td>1</td><td>1</td><td>—</td><td>3</td><td></td></tr>
+<tr><td>elapsed</td><td>12m 52s</td><td>1h 49m 33s</td><td>16m 31s</td><td>—</td><td>2h 18m 56s</td><td></td></tr>
+</tbody>
+</table></div>
+<p class="usage-note">API list prices as of 2026-11-10, not subscription billing</p>
+</article><!-- /usage:CYCLE_USAGE -->
+    </section>
+
+    <section class="panel" role="tabpanel"
+             id="panel-issues" aria-labelledby="tab-issues" hidden>
+      <p class="section-timestamp"><!-- ISSUES_AT:START -->Awaiting /bug-submit<!-- ISSUES_AT:END --></p>
+
+      <div class="issue-filter" role="group" aria-label="Filter issues by status">
+        <button type="button" class="issue-tab" data-status="open" aria-pressed="true">
+          Open <span class="issue-count" data-for="open">0</span>
+        </button>
+        <button type="button" class="issue-tab" data-status="closed" aria-pressed="false">
+          Closed <span class="issue-count" data-for="closed">0</span>
+        </button>
+      </div>
+
+      <div class="issue-list" data-status="open">
+        <!-- ISSUES_OPEN:START -->
+        <p class="empty">No open issues.</p>
+        <!-- ISSUES_OPEN:END -->
+      </div>
+
+      <div class="issue-list" data-status="closed" hidden>
+        <!-- ISSUES_CLOSED:START -->
+        <p class="empty">No closed issues.</p>
+        <!-- ISSUES_CLOSED:END -->
+      </div>
+    </section>
+
+    <footer class="feature-footer">
+      Generated 2026-12-10
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'))
+        .filter((t) => getComputedStyle(t).display !== 'none');
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+      const indicator = document.querySelector('.tab-indicator');
+
+      function positionIndicator(tab) {
+        if (!indicator || !tab) return;
+        const navRect = tab.parentElement.getBoundingClientRect();
+        const rect = tab.getBoundingClientRect();
+        indicator.style.transform = `translateX(${rect.left - navRect.left}px)`;
+        indicator.style.width = `${rect.width}px`;
+      }
+
+      function activate(tab, focus) {
+        if (!tab) return;
+        tabs.forEach((t) => {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', selected ? 'true' : 'false');
+          t.setAttribute('tabindex', selected ? '0' : '-1');
+        });
+        panels.forEach((p) => {
+          const isActive = p.id === tab.getAttribute('aria-controls');
+          p.hidden = !isActive;
+          p.classList.toggle('active', isActive);
+        });
+        positionIndicator(tab);
+        if (focus) tab.focus();
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => activate(tab));
+        tab.addEventListener('keydown', (e) => {
+          const i = tabs.indexOf(tab);
+          let target = null;
+          if (e.key === 'ArrowRight') target = tabs[(i + 1) % tabs.length];
+          else if (e.key === 'ArrowLeft') target = tabs[(i - 1 + tabs.length) % tabs.length];
+          else if (e.key === 'Home') target = tabs[0];
+          else if (e.key === 'End') target = tabs[tabs.length - 1];
+          if (target) {
+            e.preventDefault();
+            activate(target, true);
+          }
+        });
+      });
+
+      const initial = tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0];
+      // Defer to next frame so layout is settled before placing the indicator
+      requestAnimationFrame(() => activate(initial));
+
+      window.addEventListener('resize', () => {
+        const selected = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
+        if (selected) positionIndicator(selected);
+      });
+    })();
+
+    // Issues panel: Open/Closed filter + auto-computed counts.
+    (function () {
+      const filterBtns = Array.from(document.querySelectorAll('.issue-tab'));
+      const lists = Array.from(document.querySelectorAll('.issue-list'));
+      if (!filterBtns.length) return;
+
+      lists.forEach((list) => {
+        const status = list.getAttribute('data-status');
+        const badge = document.querySelector(`.issue-count[data-for="${status}"]`);
+        if (badge) badge.textContent = list.querySelectorAll('.issue').length;
+      });
+
+      function show(status) {
+        filterBtns.forEach((b) =>
+          b.setAttribute('aria-pressed', b.getAttribute('data-status') === status ? 'true' : 'false'));
+        lists.forEach((l) => { l.hidden = l.getAttribute('data-status') !== status; });
+      }
+
+      filterBtns.forEach((b) => b.addEventListener('click', () => show(b.getAttribute('data-status'))));
+      show('open');
+    })();
+  </script>
+</body>
+</html>

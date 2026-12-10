@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<title>Topic icons</title>
+<meta name="claude:search" content="A mockup comparing four icon pairings for the project and tag nodes of a meeting graph, feature v14. Each option shows a small slice of the graph, the legend and two list rows. Every name and figure is invented.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Layout: four options as cards in a grid, each a slice of the Graph page on the app's canvas colour. */
+/* Layout: one live app window on a quiet stage. The controls above it belong to the mockup, not the app. */
+:root{
+  --stage:#E8E5DE; --bg:#FBFAF7; --side:#F2F0EA; --card:#FFFFFF; --hover:#ECE9E2; --line:#E1DDD3;
+  --ink:#23221F; --ink2:#6B675E; --ink3:#969084;
+  --accent:#2A6FC9; --accent-ink:#FFFFFF; --accent-soft:#E3EEFB;
+  --rec:#D2452D; --ok:#2F8A5B; --warn:#A56A00; --teal:#1A808F; --teal-soft:#DDF0F1;
+  --shadow:0 14px 36px rgba(35,34,31,.18);
+  --serif:ui-serif,"New York","Iowan Old Style",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --stage:#151413; --bg:#262522; --side:#1E1D1B; --card:#2F2E2A; --hover:#39372F; --line:#46443D;
+  --ink:#F1EEE7; --ink2:#B4AFA4; --ink3:#878278;
+  --accent:#7DB8F0; --accent-ink:#10202F; --accent-soft:#2A3948;
+  --rec:#F07A62; --ok:#7FC79E; --warn:#E2B45E; --teal:#6CC5D1; --teal-soft:#1F3B3E;
+  --shadow:0 14px 36px rgba(0,0,0,.45); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --stage:#151413; --bg:#262522; --side:#1E1D1B; --card:#2F2E2A; --hover:#39372F; --line:#46443D;
+  --ink:#F1EEE7; --ink2:#B4AFA4; --ink3:#878278;
+  --accent:#7DB8F0; --accent-ink:#10202F; --accent-soft:#2A3948;
+  --rec:#F07A62; --ok:#7FC79E; --warn:#E2B45E; --teal:#6CC5D1; --teal-soft:#1F3B3E;
+  --shadow:0 14px 36px rgba(0,0,0,.45); color-scheme:dark}
+/* The window's own Theme setting overrides the viewer's theme. */
+.mw[data-theme="light"]{
+  --bg:#FBFAF7; --side:#F2F0EA; --card:#FFFFFF; --hover:#ECE9E2; --line:#E1DDD3;
+  --ink:#23221F; --ink2:#6B675E; --ink3:#969084;
+  --accent:#2A6FC9; --accent-ink:#FFFFFF; --accent-soft:#E3EEFB;
+  --rec:#D2452D; --ok:#2F8A5B; --warn:#A56A00; --teal:#1A808F; --teal-soft:#DDF0F1;
+  --shadow:0 14px 36px rgba(35,34,31,.18); color-scheme:light}
+.mw[data-theme="dark"]{
+  --bg:#262522; --side:#1E1D1B; --card:#2F2E2A; --hover:#39372F; --line:#46443D;
+  --ink:#F1EEE7; --ink2:#B4AFA4; --ink3:#878278;
+  --accent:#7DB8F0; --accent-ink:#10202F; --accent-soft:#2A3948;
+  --rec:#F07A62; --ok:#7FC79E; --warn:#E2B45E; --teal:#6CC5D1; --teal-soft:#1F3B3E;
+  --shadow:0 14px 36px rgba(0,0,0,.45); color-scheme:dark}
+
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--stage);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+.page{max-width:1160px;margin:0 auto;padding:24px 16px 140px;display:grid;gap:20px}
+.banner{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;display:grid;gap:6px;min-width:0}
+.banner .tag{font:600 11px/14px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--warn)}
+.banner h1{margin:0;font:500 24px/30px var(--serif);text-wrap:balance}
+.banner p{margin:0;color:var(--ink2);max-width:92ch}
+.banner b{color:var(--ink);font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media (max-width:760px){.opts{grid-template-columns:minmax(0,1fr)}}
+.opt{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px 20px 16px;display:grid;gap:10px;min-width:0;scroll-margin-top:16px}
+.opt h2{margin:0;font:600 16px/24px var(--sans);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.opt h2 code{font:12px/16px ui-monospace,"SF Mono",Menlo,monospace;color:var(--ink3);font-weight:400}
+.opt h2 .chip{font:600 11px/14px var(--sans);color:var(--ink2);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.opt p{margin:0;color:var(--ink2);font:13px/18px var(--sans);max-width:60ch}
+.slice{display:block;width:100%;height:auto;overflow:visible}
+.slice text{font-family:var(--sans);font-size:11.5px;fill:var(--ink2);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.slice text.strong{fill:var(--ink)}
+.slice line{stroke-linecap:round}
+.gl-p{fill:var(--accent)}
+.gl-j{fill:var(--teal)}
+.gl-t{fill:none;stroke:var(--ink2);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ko{fill:var(--bg);stroke:var(--bg);stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
+.ko-t{stroke-width:8}
+.foot{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--ink2);font:12px/16px var(--sans)}
+.key{display:inline-flex;align-items:center;gap:6px}
+.bd{width:15px;height:15px;flex:none;overflow:visible}
+.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 24px}
+.mvr{display:flex;align-items:center;gap:8px;font:13px/18px var(--sans);padding:4px 0;min-width:0}
+.mvr b{font-weight:500;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mvr span{font:12px/16px var(--sans);color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mvr span i{font-style:normal;color:var(--ink3)}
+.ar{width:14px;height:14px;fill:none;stroke:var(--ink3);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="n-person" viewBox="0 0 24 24"><circle cx="12" cy="7.4" r="4.3"/><path d="M3.6 21.4c.5-5 4-7.9 8.4-7.9s7.9 2.9 8.4 7.9z"/></symbol>
+  <symbol id="n-folder" viewBox="0 0 24 24"><path d="M2.5 6.5A2 2 0 0 1 4.5 4.5h4.6l2.2 2.3h8.2a2 2 0 0 1 2 2v8.7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="n-hash" viewBox="0 0 24 24"><path d="M9.4 3.5L7 20.5M17 3.5L14.6 20.5M3.8 9h17M3 15h17"/></symbol>
+  <symbol id="n-tag" viewBox="0 0 24 24"><path d="M3.5 4.5a1 1 0 0 1 1-1h7.3a1 1 0 0 1 .7.3l8.2 8.2a1 1 0 0 1 0 1.4l-7.3 7.3a1 1 0 0 1-1.4 0l-8.2-8.2a1 1 0 0 1-.3-.7z"/><circle cx="8.3" cy="8.3" r="1.3"/></symbol>
+  <symbol id="n-bubble" viewBox="0 0 24 24"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v8.5a2.5 2.5 0 0 1-2.5 2.5h-7.2L7 21.5V17H5a2.5 2.5 0 0 1-2.5-2.5V6A2.5 2.5 0 0 1 5 3.5z"/></symbol>
+  <symbol id="n-bulb" viewBox="0 0 24 24"><path d="M12 2.4a6.6 6.6 0 0 0-4 11.9c.7.5 1 1.1 1 1.7V17h6v-1c0-.6.3-1.2 1-1.7A6.6 6.6 0 0 0 12 2.4z"/><path d="M9.2 19h5.6v.6a1.9 1.9 0 0 1-1.9 1.9h-1.8a1.9 1.9 0 0 1-1.9-1.9z"/></symbol>
+  <symbol id="n-hex" viewBox="0 0 24 24"><path d="M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z"/></symbol>
+  <symbol id="n-diamond" viewBox="0 0 24 24"><path d="M12 3.2l8.8 8.8-8.8 8.8L3.2 12z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 7l10 10M17 9v8H9"/></symbol>
+</defs></svg>
+
+<div class="page">
+  <header class="banner">
+    <span class="tag">Mockup — not shipping code · feature v14 · every name and figure invented · round 2 · Folder and lightbulb accepted 2026-12-10</span>
+    <h1>Topic icons</h1>
+    <p><b>Round 2:</b> two lightbulb options are new. Speech bubbles and Hexagon and diamond were not taken further.</p>
+    <p>Four pairings for the two kinds of topic on the Graph page: a project and a tag. People stay the blue person figure in all of them. Each option shows a slice of the graph, then the legend and two Rising and fading rows, where the icons are at their smallest. A project is always teal and solid; a tag is always grey and drawn in line, so the two differ by weight as well as by shape.</p>
+    <p>Design language: <code>DESIGN.md</code> 3398bc5. Icons follow SF Symbols; the names of the symbols each option would use are given with it.</p>
+  </header>
+
+  <div class="opts" id="opts">
+    <section class="opt" id="lightbulbs" data-mf-option="lightbulbs"></section>
+    <section class="opt" id="folder-and-lightbulb" data-mf-option="folder-and-lightbulb"></section>
+    <section class="opt" id="folder-and-tag" data-mf-option="folder-and-tag"></section>
+    <section class="opt" id="folder-and-hash" data-mf-option="folder-and-hash"></section>
+  </div>
+</div>
+
+<script>
+(function(){
+  var OPTS=[
+    {id:'lightbulbs',name:'Lightbulbs',j:'bulb',t:'bulb',sf:'lightbulb.fill · lightbulb',isNew:true,
+     why:'A topic is an idea, so both kinds are a lightbulb: solid teal for a project, a grey outline for a tag. One shape for one idea; projects and tags are told apart by weight and colour only.'},
+    {id:'folder-and-lightbulb',name:'Folder and lightbulb',j:'folder',t:'bulb',sf:'folder.fill · lightbulb',isNew:true,
+     why:'The folder stays for a project, as on the project pill of meeting pages. A tag is a lightbulb. Two shapes, so a project and a tag differ at a glance even at legend size.'},
+    {id:'folder-and-tag',name:'Folder and label',j:'folder',t:'tag',sf:'folder.fill · tag',
+     why:'From the round before, for comparison: a folder for a project, a luggage label for a tag.'},
+    {id:'folder-and-hash',name:'Folder and number sign',j:'folder',t:'hash',sf:'folder.fill · number',now:true,
+     why:'From the round before, for comparison, and what the Graph page mockup still shows: a folder for a project, a number sign for a tag.'}
+  ];
+  var N=[['p','Orla',96,124,13,1],['p','Priya',58,52,9,0],['p','Jonas',262,150,10,0],
+         ['j','Harbour app',170,70,14,1],['j','Atlas migration',268,58,11,0],
+         ['t','roadmap',160,172,12,1],['t','onboarding',40,176,8,0],['t','billing',296,204,8,0]];
+  var L=[[0,3,3],[1,3,2],[0,5,3],[3,5,2],[0,6,1],[2,4,2],[2,7,1],[4,5,1],[2,5,1]];
+  function use(cls,sym,x,y,s){return '<use class="'+cls+'" href="#n-'+sym+'" x="'+(x-s/2)+'" y="'+(y-s/2)+'" width="'+s+'" height="'+s+'"/>'}
+  function sym(o,k){return k==='p'?'person':k==='j'?o.j:o.t}
+  function badge(o,k){return '<svg class="bd" viewBox="0 0 24 24" aria-hidden="true"><use class="gl-'+k+'" href="#n-'+sym(o,k)+'" width="24" height="24"/></svg>'}
+  function slice(o){
+    var h='<svg class="slice" viewBox="0 0 340 230" role="img" aria-label="A slice of the graph drawn with '+o.name+'">';
+    L.forEach(function(l){var a=N[l[0]], b=N[l[1]], w=l[2];
+      h+='<line x1="'+a[2]+'" y1="'+a[3]+'" x2="'+b[2]+'" y2="'+b[3]+'" stroke-width="'+(.6+.34*w*2)+'" style="stroke:color-mix(in srgb,var(--ink3) '+(6+22*w)+'%,var(--line))"/>'});
+    N.forEach(function(n){var k=n[0], s=n[4]*(k==='t'?1.9:2.15), g=sym(o,k);
+      h+=use('ko'+(k==='t'?' ko-t':''),g,n[2],n[3],s)+use('gl-'+k,g,n[2],n[3],s);
+      h+='<text'+(n[5]?' class="strong"':'')+' x="'+n[2]+'" y="'+(n[3]+n[4]+16)+'" text-anchor="middle">'+n[1]+'</text>'});
+    return h+'</svg>';
+  }
+  OPTS.forEach(function(o){
+    var s=document.getElementById(o.id);
+    s.innerHTML='<h2>'+o.name+(o.id==='folder-and-lightbulb'?' <span class="chip">Accepted 2026-12-10</span>':' <span class="chip">Not chosen</span>')+' <code>'+o.sf+'</code></h2><p>'+o.why+'</p>'+slice(o)+
+      '<div class="foot"><div class="keys"><span class="key">'+badge(o,'p')+'Person</span><span class="key">'+badge(o,'j')+'Project</span><span class="key">'+badge(o,'t')+'Tag</span></div>'+
+      '<div class="rows"><div class="mvr"><svg class="ar"><use href="#i-up"/></svg>'+badge(o,'j')+'<b>Field study</b><span>31% <i>was 12%</i></span></div>'+
+      '<div class="mvr"><svg class="ar"><use href="#i-down"/></svg>'+badge(o,'t')+'<b>security review</b><span>5% <i>was 17%</i></span></div></div></div>';
+  });
+})();
+</script>
+
+<!-- mockup-feedback:start -->
+<style>
+.mf-bar {
+  --mf-bg: #f6f7f9;
+  --mf-fg: #1a2127;
+  --mf-muted: #59646d;
+  --mf-line: #d3d9de;
+  --mf-field: #ffffff;
+  --mf-accent: #2f5fd0;
+  --mf-accent-fg: #ffffff;
+  --mf-ok: #1d7a4c;
+  --mf-warn: #8f5d00;
+  --mf-err: #b2322b;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mf-bar {
+    --mf-bg: #161b20;
+    --mf-fg: #e3e8ec;
+    --mf-muted: #98a3ab;
+    --mf-line: #2d363e;
+    --mf-field: #0f1317;
+    --mf-accent: #7ea2f5;
+    --mf-accent-fg: #0b1220;
+    --mf-ok: #57c48c;
+    --mf-warn: #e2ac45;
+    --mf-err: #f08077;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] .mf-bar {
+  --mf-bg: #161b20;
+  --mf-fg: #e3e8ec;
+  --mf-muted: #98a3ab;
+  --mf-line: #2d363e;
+  --mf-field: #0f1317;
+  --mf-accent: #7ea2f5;
+  --mf-accent-fg: #0b1220;
+  --mf-ok: #57c48c;
+  --mf-warn: #e2ac45;
+  --mf-err: #f08077;
+  color-scheme: dark;
+}
+.mf-bar, .mf-bar * { box-sizing: border-box; }
+.mf-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2147483000;
+  margin: 24px 0 0;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--mf-bg);
+  color: var(--mf-fg);
+  border-top: 1px solid var(--mf-line);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.08);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: left;
+}
+.mf-bar[hidden] { display: none; }
+.mf-bar .mf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.mf-bar .mf-tag {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mf-muted);
+}
+.mf-bar .mf-title { font-weight: 600; }
+.mf-bar .mf-context { color: var(--mf-muted); min-width: 0; overflow-wrap: anywhere; }
+.mf-bar .mf-toggle {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--mf-accent);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.mf-bar .mf-body { display: flex; flex-direction: column; gap: 8px; }
+.mf-bar.mf-collapsed .mf-body { display: none; }
+.mf-bar .mf-options { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+.mf-bar .mf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1.5px solid var(--mf-line);
+  border-radius: 999px;
+  background: var(--mf-field);
+  cursor: pointer;
+}
+.mf-bar .mf-chip input { margin: 0; accent-color: var(--mf-accent); }
+.mf-bar .mf-chip:has(input:checked) { border-color: var(--mf-accent); }
+.mf-bar .mf-chip:has(input:focus-visible) { outline: 2px solid var(--mf-accent); outline-offset: 2px; }
+.mf-bar .mf-note {
+  width: 100%;
+  min-height: 38px;
+  max-height: 140px;
+  padding: 7px 10px;
+  resize: vertical;
+  font: inherit;
+  color: var(--mf-fg);
+  background: var(--mf-field);
+  border: 1.5px solid var(--mf-line);
+  border-radius: 8px;
+}
+.mf-bar .mf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mf-bar .mf-btn {
+  padding: 7px 12px;
+  border: 1.5px solid var(--mf-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mf-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mf-bar .mf-btn.mf-primary { background: var(--mf-accent); border-color: var(--mf-accent); color: var(--mf-accent-fg); }
+.mf-bar .mf-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.mf-bar .mf-btn:focus-visible, .mf-bar .mf-toggle:focus-visible, .mf-bar .mf-note:focus-visible {
+  outline: 2px solid var(--mf-accent);
+  outline-offset: 2px;
+}
+.mf-bar .mf-channel { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--mf-muted); }
+.mf-bar .mf-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mf-muted); }
+.mf-bar .mf-channel[data-state="available"] .mf-dot { background: var(--mf-ok); }
+.mf-bar .mf-channel[data-state="no_session"] .mf-dot,
+.mf-bar .mf-channel[data-state="writers_only"] .mf-dot { background: var(--mf-warn); }
+.mf-bar .mf-channel[data-state="blocked"] .mf-dot { background: var(--mf-err); }
+.mf-bar .mf-result { margin: 0; font-size: 13px; }
+.mf-bar .mf-result[data-kind="ok"] { color: var(--mf-ok); }
+.mf-bar .mf-result[data-kind="err"] { color: var(--mf-err); }
+.mf-bar .mf-verdict { margin: 0; font-weight: 600; }
+[data-mf-option].mf-selected { outline: 3px solid #3b6fe0; outline-offset: 4px; }
+</style>
+<aside class="mf-bar" id="mf-bar" role="region" aria-label="Mockup feedback" data-uncommentable hidden>
+  <div class="mf-head">
+    <span class="mf-tag">Feedback</span>
+    <span class="mf-title" id="mf-title"></span>
+    <span class="mf-context" id="mf-context"></span>
+    <button type="button" class="mf-toggle" id="mf-toggle" aria-expanded="true" aria-controls="mf-body">Hide</button>
+  </div>
+  <div class="mf-body" id="mf-body">
+    <p class="mf-verdict" id="mf-verdict" hidden></p>
+    <fieldset class="mf-options" id="mf-options" hidden></fieldset>
+    <textarea class="mf-note" id="mf-note" maxlength="1500" placeholder="Note for Claude (optional; required to request changes)" aria-label="Note for Claude"></textarea>
+    <div class="mf-actions" id="mf-actions"></div>
+    <p class="mf-channel" id="mf-channel" data-state="checking">
+      <span class="mf-dot" aria-hidden="true"></span>
+      <span id="mf-channel-text">Checking whether a Claude session is listening.</span>
+      <button type="button" class="mf-toggle" id="mf-recheck" hidden>Check again</button>
+    </p>
+    <p class="mf-result" id="mf-result" role="status" aria-live="polite" hidden></p>
+  </div>
+</aside>
+<script type="application/json" id="mf-config">{"set":"v14-s3","setLabel":"Topic icons, round 2","mode":"compare","options":[{"id":"lightbulbs","label":"Lightbulbs"},{"id":"folder-and-lightbulb","label":"Folder and lightbulb"},{"id":"folder-and-tag","label":"Folder and label"},{"id":"folder-and-hash","label":"Folder and number sign"}],"this":null,"status":"accepted","chosen":"folder-and-lightbulb"}</script>
+<script>
+(function () {
+  var cfg;
+  try { cfg = JSON.parse(document.getElementById("mf-config").textContent); } catch (e) { return; }
+  if (!cfg || !cfg.options || !cfg.options.length) return;
+
+  var PREFIX = "Mockup feedback · ";
+  var CHANNEL = {
+    checking: "Checking whether a Claude session is listening.",
+    available: "A Claude session is listening. Sending wakes it.",
+    no_session: "No Claude session is listening. Reply in chat, or check again once the session is back.",
+    writers_only: "Only editors of this page can send to Claude. Reply in chat instead.",
+    off: "Sending to Claude is not offered here. Reply in chat instead.",
+    absent: "Sending works on the published page. Here, reply in chat instead.",
+    blocked: "Commenting from this page is turned off. Reply in chat instead."
+  };
+  var KNOWN = ["available", "writers_only", "no_session", "off"];
+
+  var bar = document.getElementById("mf-bar");
+  var titleEl = document.getElementById("mf-title");
+  var contextEl = document.getElementById("mf-context");
+  var toggleBtn = document.getElementById("mf-toggle");
+  var verdictEl = document.getElementById("mf-verdict");
+  var optionsEl = document.getElementById("mf-options");
+  var noteEl = document.getElementById("mf-note");
+  var actionsEl = document.getElementById("mf-actions");
+  var channelEl = document.getElementById("mf-channel");
+  var channelText = document.getElementById("mf-channel-text");
+  var recheckBtn = document.getElementById("mf-recheck");
+  var resultEl = document.getElementById("mf-result");
+
+  var comments = null;
+  var state = "checking";
+  var busy = false;
+  var sent = false;
+  var buttons = [];
+
+  function byId(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function label(id) { var o = byId(cfg.options, id); return o ? o.label : id; }
+  function root(id) { return document.querySelector('[data-mf-option="' + id + '"]'); }
+  function picked() {
+    if (cfg.mode !== "compare") return cfg.mode === "pick" ? cfg["this"] : cfg.options[0].id;
+    var r = optionsEl.querySelector("input:checked");
+    return r ? r.value : null;
+  }
+  function say(text, kind) {
+    resultEl.hidden = !text;
+    resultEl.textContent = text || "";
+    if (kind) resultEl.setAttribute("data-kind", kind);
+    else resultEl.removeAttribute("data-kind");
+  }
+  function clean(text) {
+    return text.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim();
+  }
+
+  // Header: the set, and where this page sits in it.
+  titleEl.textContent = cfg.setLabel;
+  if (cfg.mode === "pick") {
+    var others = [];
+    var position = 0;
+    for (var i = 0; i < cfg.options.length; i++) {
+      if (cfg.options[i].id === cfg["this"]) position = i + 1;
+      else others.push(cfg.options[i].label);
+    }
+    contextEl.textContent = "Option " + position + " of " + cfg.options.length + ": " + label(cfg["this"]) +
+      ". The others are on their own pages: " + others.join(", ") + ". Choosing here rules them out.";
+  } else if (cfg.mode === "compare") {
+    contextEl.textContent = cfg.options.length + " options on this page. Pick one.";
+  } else {
+    contextEl.textContent = label(cfg.options[0].id);
+  }
+
+  toggleBtn.addEventListener("click", function () {
+    var collapsed = bar.classList.toggle("mf-collapsed");
+    toggleBtn.textContent = collapsed ? "Show" : "Hide";
+    toggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  });
+
+  // A settled page shows its verdict and nothing to act on.
+  if (cfg.status !== "open") {
+    var verdict = {
+      accepted: cfg.mode === "compare" ? "Accepted: " + label(cfg.chosen) + "." : "Accepted.",
+      "not-chosen": "Not chosen.",
+      closed: "Closed. Choices on this page are no longer read."
+    }[cfg.status] || "Closed.";
+    verdictEl.textContent = verdict;
+    verdictEl.hidden = false;
+    noteEl.hidden = true;
+    channelEl.hidden = true;
+    if (cfg.mode === "compare" && cfg.status === "accepted" && root(cfg.chosen)) root(cfg.chosen).classList.add("mf-selected");
+    bar.hidden = false;
+    return;
+  }
+
+  // Compare: one chip per option, outlining its section when picked.
+  if (cfg.mode === "compare") {
+    var legend = document.createElement("legend");
+    legend.className = "mf-tag";
+    legend.textContent = "Options";
+    optionsEl.appendChild(legend);
+    cfg.options.forEach(function (o) {
+      var chip = document.createElement("label");
+      chip.className = "mf-chip";
+      var input = document.createElement("input");
+      input.type = "radio";
+      input.name = "mf-option";
+      input.id = "mf-option-" + o.id;
+      input.value = o.id;
+      input.addEventListener("change", function () {
+        var all = document.querySelectorAll("[data-mf-option]");
+        for (var k = 0; k < all.length; k++) all[k].classList.remove("mf-selected");
+        var el = root(o.id);
+        if (el) {
+          el.classList.add("mf-selected");
+          var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          el.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+        }
+        refresh();
+      });
+      chip.appendChild(input);
+      chip.appendChild(document.createTextNode(o.label));
+      optionsEl.appendChild(chip);
+    });
+    optionsEl.hidden = false;
+  }
+
+  // Actions per shape. needsNote: a change request must say what to change.
+  var ACTIONS = {
+    review: [
+      { action: "accept", text: "Looks right", primary: true },
+      { action: "revise", text: "Request changes", needsNote: true },
+      { action: "alternatives", text: "Show alternatives" }
+    ],
+    compare: [
+      { action: "choose", text: "Send choice", primary: true, needsPick: true },
+      { action: "none", text: "None of these", needsNote: true },
+      { action: "comment", text: "Comment on this option", needsPick: true }
+    ],
+    pick: [
+      { action: "choose", text: "Choose this one", primary: true },
+      { action: "revise", text: "Request changes", needsNote: true },
+      { action: "none", text: "None of these", needsNote: true }
+    ]
+  }[cfg.mode] || [];
+
+  ACTIONS.forEach(function (a) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "mf-btn" + (a.primary ? " mf-primary" : "");
+    b.id = "mf-" + a.action;
+    b.textContent = a.text;
+    b.addEventListener("click", function () {
+      if (a.action === "comment") compose();
+      else send(a);
+    });
+    actionsEl.appendChild(b);
+    buttons.push({ el: b, spec: a });
+  });
+
+  function render() {
+    channelEl.setAttribute("data-state", state);
+    channelText.textContent = CHANNEL[state] || CHANNEL.off;
+    recheckBtn.hidden = !comments || state === "available" || state === "checking" || state === "blocked";
+    var pick = picked();
+    buttons.forEach(function (b) {
+      if (b.spec.action === "comment") {
+        b.el.disabled = !comments || !pick;
+        b.el.hidden = !comments;
+        return;
+      }
+      b.el.disabled = busy || sent || state !== "available" || (b.spec.needsPick && !pick);
+    });
+    noteEl.disabled = sent;
+  }
+
+  function refresh() {
+    if (!comments || state === "blocked") { render(); return; }
+    comments.canSendToClaude().then(function (v) {
+      return KNOWN.indexOf(v) === -1 ? "off" : v;
+    }, function () {
+      return "off";
+    }).then(function (v) {
+      if (comments && state !== "blocked") state = v;
+      render();
+    });
+  }
+
+  function fail(err) {
+    var code = err && err.code;
+    if (code === "consent_required") {
+      say("Not sent. The page was not allowed to comment as you. Your note is kept.", "err");
+    } else if (code === "forbidden") {
+      state = "blocked";
+      say("Not sent. Commenting from this page is turned off.", "err");
+    } else if (code === "claude_unavailable") {
+      say("Not sent. No Claude session could receive it. Nothing was posted.", "err");
+      refresh();
+    } else if (code === "rate_limited") {
+      say("Not sent. Too many sends in a row. Wait a moment.", "err");
+    } else if (code === "invalid" || code === "transform_error") {
+      say("Not sent. The note has characters a comment cannot carry.", "err");
+    } else if (code === "not_granted" || code === "capability_disabled" || code === "capability_removed") {
+      comments = null;
+      state = "absent";
+      say("Not sent. This view cannot post comments from the page.", "err");
+    } else {
+      say("Not sent. Comments are unavailable right now. Try once more.", "err");
+    }
+  }
+
+  function send(spec) {
+    if (!comments || busy || sent) return;
+    var option = spec.action === "choose" || spec.action === "accept" || spec.action === "revise" ? picked() : null;
+    if (spec.needsPick && !option) { say("Pick an option first.", "err"); return; }
+    var note = clean(noteEl.value);
+    if (spec.needsNote && !note) {
+      say("Add a note saying what to change.", "err");
+      noteEl.focus();
+      return;
+    }
+    var text = PREFIX + cfg.set + " · " + spec.action + (option ? " " + option : "") + (note ? "\nNote: " + note : "");
+    var target = root(option || picked() || cfg.options[0].id) || bar.parentNode;
+    busy = true;
+    say("", null);
+    render();
+    comments.anchorFor(target).then(function (anchor) {
+      return comments.sendToClaude({ anchor: anchor, text: text });
+    }).then(function () {
+      sent = true;
+      say("Sent to Claude: " + spec.text.toLowerCase() + (option ? " (" + label(option) + ")" : "") +
+        ". Claude replies in the comment thread and updates this page.", "ok");
+    }, fail).then(function () {
+      busy = false;
+      render();
+    });
+  }
+
+  function compose() {
+    var option = picked();
+    var el = option && root(option);
+    if (!comments || !el) return;
+    comments.openComposer({ element: el }).then(function (r) {
+      if (r && r.opened) say("Comment box opened on " + label(option) + ". Write your comment and press Send to Claude.", "ok");
+    }, function (err) {
+      say(err && err.code === "rate_limited" ? "Too many tries in a row. Wait a moment." : "The comment box is unavailable here.", "err");
+    });
+  }
+
+  recheckBtn.addEventListener("click", refresh);
+  window.addEventListener("focus", refresh);
+  bar.hidden = false;
+  render();
+
+  var ready = window.claude && typeof window.claude.use === "function"
+    ? window.claude.use("comments")
+    : Promise.resolve(null);
+  ready.then(function (ns) { return ns; }, function () { return null; }).then(function (ns) {
+    comments = ns;
+    if (!ns) { state = "absent"; render(); return; }
+    refresh();
+  });
+})();
+</script>
+<!-- mockup-feedback:end -->
