@@ -1,4 +1,5 @@
 import AppKit
+import MWGraph
 import SwiftUI
 import Testing
 @testable import MiniWhisper
@@ -67,6 +68,31 @@ import Testing
 
         for channel in 0..<3 {
             #expect(abs(heat[channel] - (hover[channel] + (accent[channel] - hover[channel]) * share)) < 0.001)
+        }
+    }
+
+    @Test(arguments: [false, true]) func graphColoursComeFromThePalette(dark: Bool) throws {
+        let appearance: NSAppearance.Name = dark ? .darkAqua : .aqua
+        func hex(_ color: Color) throws -> String { try Self.hex(color.nsColor, in: appearance) }
+
+        #expect(try hex(DS.Colors.graph(.person)) == hex(DS.Colors.accent))
+        #expect(try hex(DS.Colors.graph(.project)) == hex(DS.Colors.teal))
+        #expect(try hex(DS.Colors.graph(.tag)) == hex(DS.Colors.speaker3))
+        #expect(try hex(DS.Colors.graphSoft(.person)) == hex(DS.Colors.accentSoft))
+        #expect(try hex(DS.Colors.graphSoft(.project)) == hex(DS.Colors.tealSoft))
+        #expect(try hex(DS.Colors.graphSoft(.tag)) == hex(DS.Colors.hover))
+    }
+
+    @Test(arguments: [false, true], [(0, 6.0), (1, 17.0), (5, 61.0), (6, 66.0), (40, 66.0)])
+    func linkBlendsLineTowardsTertiaryByItsWeight(dark: Bool, case: (weight: Int, percent: Double)) throws {
+        let appearance: NSAppearance.Name = dark ? .darkAqua : .aqua
+        let line = try Self.components(DS.Colors.line.nsColor, in: appearance)
+        let tertiary = try Self.components(DS.Colors.textTertiary.nsColor, in: appearance)
+        let link = try Self.components(DS.Colors.link(weight: `case`.weight).nsColor, in: appearance)
+        let share = `case`.percent / 100
+
+        for channel in 0..<3 {
+            #expect(abs(link[channel] - (line[channel] + (tertiary[channel] - line[channel]) * share)) < 0.001)
         }
     }
 

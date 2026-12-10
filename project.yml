@@ -75,6 +75,8 @@ targets:
         product: MWNaming
       - package: MiniWhisperCore
         product: MWStats
+      - package: MiniWhisperCore
+        product: MWGraph
       - package: Sparkle
     settings:
       base:

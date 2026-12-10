@@ -1,4 +1,5 @@
 import AppKit
+import MWGraph
 import SwiftUI
 
 /// The design language recorded in `DESIGN.md`. Its values appear nowhere else in the app.
@@ -46,6 +47,35 @@ enum DS {
         /// `hover` at 25, 50 and 75% between. A level outside the range takes the nearest end.
         static func heat(_ level: Int) -> Color {
             heatLevels[min(max(level, 0), heatLevels.count - 1)]
+        }
+
+        /// A graph figure: `accent` for a person, `teal` for a project, `speaker3` for a tag.
+        static func graph(_ kind: NodeKind) -> Color {
+            switch kind {
+            case .person: accent
+            case .project: teal
+            case .tag: speaker3
+            }
+        }
+
+        /// The soft tone a 3D figure repeats in behind itself.
+        static func graphSoft(_ kind: NodeKind) -> Color {
+            switch kind {
+            case .person: accentSoft
+            case .project: tealSoft
+            case .tag: hover
+            }
+        }
+
+        /// A graph link of `weight` shared meetings: `textTertiary` mixed into `line` by 6 + 11·weight
+        /// percent, at most 66.
+        static func link(weight: Int) -> Color {
+            linkTones[min(max(weight, 0), linkTones.count - 1)]
+        }
+
+        /// From weight 6 on, the mix stays at 66%.
+        private static let linkTones = (0...6).map { weight in
+            Color(mixing: textTertiary, min(66, 6 + 11 * CGFloat(weight)) / 100, into: line)
         }
 
         private static let heatLevels = [
