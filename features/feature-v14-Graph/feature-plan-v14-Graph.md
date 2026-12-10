@@ -680,3 +680,12 @@ None — plan matches design v14 exactly.
 | 15 | Stage 24 | serial | Documents and acceptance of the finished page. |
 
 **Critical path:** Stage 1 → Stage 2 → Stage 3 → Stage 4 → Stage 6 → Stage 8 → Stage 9 → Stage 17 → Stage 18 → Stage 19 → Stage 20 → Stage 21 → Stage 22 → Stage 23 → Stage 24 (15 of 24 stages).
+
+## Deviations from plan
+
+- **Stage 3.** `MeetingStore.retitle` is re-expressed through `amend` (`amend(id) { $0.rename(title) }`), removing a duplicate read-modify-write; it now reads `meeting.json` alone. No behaviour change; the `retitle` tests are unchanged and green.
+- **Stage 11.**
+  - `WordTally.NounSupport` takes a BCP 47 code (`String`), not an `NLLanguage`, so `NaturalLanguage` stays out of the public API and consumers need not import it.
+  - `WordEntry` codes `computed` itself, as ISO 8601 with fractional seconds, so v11's string shape holds whatever the encoder's date strategy.
+  - `WordTally.entry(for: LoadedMeeting, computed:)` is added for the reconciler, with a test of the entry's JSON shape.
+  - The case-and-diacritic fold of excluded names is repeated inline in `WordCloud`: `NameFold` lives in `MWNaming`, which `MWStats` does not depend on. v11's `PeopleStats` will add `MWGraph` to `MWStats` (design §9); the inline fold can go to `NameFold.key` then.
