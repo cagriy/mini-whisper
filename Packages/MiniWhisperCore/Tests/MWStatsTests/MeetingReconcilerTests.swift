@@ -96,21 +96,24 @@ import MWTestSupport
         }
     }
 
-    /// A finished ten-minute meeting with one segment.
+    /// A finished meeting, ten minutes by default, with one segment.
     private func ended(
-        id: UUID = UUID(), test: TestCallTag? = nil, finished: Bool = true
+        id: UUID = UUID(), test: TestCallTag? = nil, finished: Bool = true, seconds: Double = 600,
+        text: String = "Hello there."
     ) -> LoadedMeeting {
         var loaded = MeetingFixtures.make(
             id: id,
-            segments: [Segment(speaker: 0, start: 1, end: 4, text: "Hello there.", session: 1)],
+            segments: [Segment(speaker: 0, start: 1, end: 4, text: text, session: 1)],
             test: test
         )
         if finished {
-            loaded.meeting.endedAt = loaded.meeting.startedAt.addingTimeInterval(600)
-            loaded.meeting.durationSeconds = 600
+            loaded.meeting.endedAt = loaded.meeting.startedAt.addingTimeInterval(seconds)
+            loaded.meeting.durationSeconds = seconds
         }
         return loaded
     }
+
+    private static let harbour = "The harbour keeper painted the lighthouse and the lighthouse lamp."
 
     private func figures(_ loaded: LoadedMeeting, at now: Date = MeetingReconcilerTests.now) -> MeetingRow {
         MeetingFigures.compute(loaded, fallback: Self.newYork, now: now)
@@ -123,9 +126,25 @@ import MWTestSupport
     }
 
     private func reconciler(
-        _ stats: StatsStore, _ source: any MeetingSource, now: Date = MeetingReconcilerTests.now
+        _ stats: StatsStore, _ source: any MeetingSource, now: Date = MeetingReconcilerTests.now,
+        words: WordCache? = nil
     ) -> MeetingReconciler {
-        MeetingReconciler(stats: stats, source: source, timeZone: { Self.newYork }, now: { now })
+        MeetingReconciler(stats: stats, source: source, words: words, timeZone: { Self.newYork }, now: { now })
+    }
+
+    private func words(_ temp: TempDirectory) -> WordCache {
+        WordCache(url: temp.file("word-counts.json"))
+    }
+
+    private func tally(_ loaded: LoadedMeeting, at now: Date = MeetingReconcilerTests.now) -> WordEntry {
+        WordTally.entry(for: loaded, computed: now)
+    }
+
+    /// A row that needs no recomputing, so a test sees the word step alone.
+    private func freshRows(_ stats: StatsStore, _ meetings: [LoadedMeeting]) async {
+        for meeting in meetings {
+            await stats.upsert(MeetingRow(id: meeting.meeting.id, figures: MeetingFigures.version, computed: Self.nowText))
+        }
     }
 
     private static func date(_ text: String) throws -> Date {
@@ -311,6 +330,143 @@ import MWTestSupport
         #expect(await stats.meetingRows() == [kept.meeting.id: figures(kept)])
     }
 
+    // MARK: - Word counts
+
+    @Test func aKeptMeetingOfAMinuteOrMoreGetsAWordEntryAndShorterOnesAndTestCallsNone() async throws {
+        let temp = try TempDirectory()
+        let stats = await stats(temp)
+        let words = words(temp)
+        let tag = TestCallTag(scenarioID: "standup", revision: 1, scenarioTitle: "Stand-up")
+        let minute = ended(seconds: 60, text: Self.harbour), long = ended(text: Self.harbour)
+        let short = ended(seconds: 59, text: Self.harbour), testCall = ended(test: tag, text: Self.harbour)
+        let source = SpySource([minute, long, short, testCall])
+
+        await reconciler(stats, source, words: words).reconcile()
+
+        #expect(await words.entries() == [minute.meeting.id: tally(minute), long.meeting.id: tally(long)])
+        #expect(try #require(await words.entries()[long.meeting.id]).words["lighthouse"] == 2)
+        #expect(source.loads.count == 3)
+    }
+
+    /// One load serves both the row and the entry.
+    @Test func aMeetingNeedingItsRowAndItsEntryIsLoadedOnce() async throws {
+        let temp = try TempDirectory()
+        let stats = await stats(temp)
+        let words = words(temp)
+        let meeting = ended(text: Self.harbour)
+        let source = SpySource([meeting])
+
+        await reconciler(stats, source, words: words).reconcile()
+
+        #expect(source.loads == [meeting.meeting.id])
+        #expect(await stats.meetingRows() == [meeting.meeting.id: figures(meeting)])
+        #expect(await words.entries() == [meeting.meeting.id: tally(meeting)])
+    }
+
+    /// The rows are fresh, so only the entries decide what is read: one older than its files, one
+    /// missing, one newer, one whose files have no date.
+    @Test func aStaleOrMissingEntryIsComputedAndAFreshOneIsNotRead() async throws {
+        let temp = try TempDirectory()
+        let stats = await stats(temp)
+        let words = words(temp)
+        let stale = ended(text: Self.harbour), missing = ended(text: Self.harbour)
+        let fresh = ended(text: Self.harbour), noDate = ended(text: Self.harbour)
+        await freshRows(stats, [stale, missing, fresh, noDate])
+        let old = WordEntry(
+            computed: try Self.date("2026-11-24T16:00:00+00:00"), language: "en", nouns: true,
+            words: ["anchor": 1], topics: []
+        )
+        let current = WordEntry(
+            computed: try Self.date("2026-11-24T17:00:00+00:00"), language: "en", nouns: true,
+            words: ["anchor": 1], topics: []
+        )
+        await words.set(old, for: stale.meeting.id)
+        await words.set(current, for: fresh.meeting.id)
+        await words.set(old, for: noDate.meeting.id)
+        let source = SpySource([stale, missing, fresh, noDate], modified: [
+            stale.meeting.id: try Self.date("2026-11-24T16:00:01+00:00"),
+            missing.meeting.id: try Self.date("2026-11-24T16:00:00+00:00"),
+            fresh.meeting.id: try Self.date("2026-11-24T16:59:59+00:00"),
+        ])
+
+        let changed = await reconciler(stats, source, words: words).reconcile()
+
+        #expect(changed)
+        #expect(Set(source.loads) == [stale.meeting.id, missing.meeting.id])
+        #expect(await words.entries() == [
+            stale.meeting.id: tally(stale), missing.meeting.id: tally(missing),
+            fresh.meeting.id: current, noDate.meeting.id: old,
+        ])
+    }
+
+    @Test func anEntryWhoseMeetingIsNoLongerKeptIsRemoved() async throws {
+        let temp = try TempDirectory()
+        let stats = await stats(temp)
+        let words = words(temp)
+        let kept = ended(text: Self.harbour)
+        let tag = TestCallTag(scenarioID: "standup", revision: 1, scenarioTitle: "Stand-up")
+        let testCall = ended(test: tag), unfinished = ended(finished: false)
+        await freshRows(stats, [kept])
+        let entry = tally(kept)
+        let deleted = UUID()
+        for id in [kept.meeting.id, testCall.meeting.id, unfinished.meeting.id, deleted] {
+            await words.set(entry, for: id)
+        }
+        let source = SpySource([kept, testCall, unfinished])
+
+        let changed = await reconciler(stats, source, words: words).reconcile()
+
+        #expect(changed)
+        #expect(source.loads.isEmpty)
+        #expect(await words.entries() == [kept.meeting.id: entry])
+    }
+
+    @Test func nothingChangesWhenEveryRowAndEntryIsFresh() async throws {
+        let temp = try TempDirectory()
+        let stats = await stats(temp)
+        let words = words(temp)
+        let meeting = ended(text: Self.harbour)
+        let reconciler = reconciler(stats, SpySource([meeting]), words: words)
+
+        #expect(await reconciler.reconcile())
+        #expect(!(await reconciler.reconcile()))
+    }
+
+    @Test func aPassLogsItsWordEntriesAndRemovalsAndNoWord() async throws {
+        let temp = try TempDirectory()
+        let stats = await stats(temp)
+        let words = words(temp)
+        let first = ended(text: Self.harbour), second = ended(text: Self.harbour)
+        await freshRows(stats, [first, second])
+        await words.set(tally(first), for: UUID())
+        let source = SpySource([first, second])
+        let sink = CapturingLogSink()
+
+        _ = await Log.withSinks(debug: true, sinks: [sink]) {
+            await reconciler(stats, source, words: words).reconcile()
+        }
+
+        let pattern = /INFO stats reconcile, 0 computed, 2 word entries, 1 removed, \d+ ms/
+        #expect(sink.lines.filter { $0.wholeMatch(of: pattern) != nil }.count == 1)
+        for word in ["harbour", "keeper", "lighthouse", "lamp"] {
+            #expect(sink.lines.allSatisfy { !$0.localizedCaseInsensitiveContains(word) }, "\(word)")
+        }
+    }
+
+    @Test func meetingStoppedAddsTheStoppedMeetingsEntry() async throws {
+        let temp = try TempDirectory()
+        let stats = await stats(temp)
+        let words = words(temp)
+        let tag = TestCallTag(scenarioID: "standup", revision: 1, scenarioTitle: "Stand-up")
+        let kept = ended(text: Self.harbour), short = ended(seconds: 59, text: Self.harbour)
+        let testCall = ended(test: tag, text: Self.harbour)
+        let reconciler = reconciler(stats, SpySource([kept, short, testCall]), words: words)
+
+        for meeting in [kept, short, testCall] { await reconciler.meetingStopped(meeting.meeting.id) }
+
+        #expect(await words.entries() == [kept.meeting.id: tally(kept)])
+    }
+
     // MARK: - Through a real store
 
     @Test func keptMeetingsAreEndedAndNotTests() async throws {
@@ -335,11 +491,13 @@ import MWTestSupport
         for segment in northwind.segments { try await store.append(segment, to: northwind.meeting.id) }
         for note in northwind.notes { try await store.append(note, to: northwind.meeting.id) }
         let stats = await stats(temp)
+        let words = words(temp)
         // Later than the files' real modification times.
-        let reconciler = reconciler(stats, store, now: Date(timeIntervalSince1970: 1_900_000_000))
+        let reconciler = reconciler(stats, store, now: Date(timeIntervalSince1970: 1_900_000_000), words: words)
 
         #expect(await reconciler.reconcile())
         #expect(!(await reconciler.reconcile()))
+        #expect(Array(await words.entries().keys) == [northwind.meeting.id])
 
         let folder = temp.file("stats")
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)

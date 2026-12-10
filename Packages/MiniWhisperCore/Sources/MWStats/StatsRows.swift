@@ -133,7 +133,7 @@ public struct MeetingRow: Sendable, Equatable {
 
     public struct Costs: Sendable, Equatable {
         public var meeting: Double
-        /// Current plus replaced summaries.
+        /// Current plus replaced summaries, plus the filing cost of Tag older meetings.
         public var summary: Double
         public var naming: Double
 
