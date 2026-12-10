@@ -10,7 +10,7 @@ Notes outside the marked region are yours: /design-language-update reads them as
 |---|---|
 | Classification | established |
 | Platforms | macOS |
-| Updated | 2026-12-10 18:40 UTC |
+| Updated | 2026-12-10 21:29 UTC |
 | Specimen | https://claude.ai/artifact/WwtdFm3B6EEUxCKMZ3b4PB |
 
 ### Visual Theme & Atmosphere
@@ -146,8 +146,8 @@ Source: user: 2026-11-13
 | other | Bar chart | — | baseline=color.line; bar=color.accent | user: 2026-11-24 |
 | other | Split bar | — | radius=radius.field; fill=color.accent; rest=color.hover | user: 2026-11-24 |
 | other | Meter bar | — | fill=color.accent; track=color.hover | code: App/Design/Charts.swift:297 |
-| other | Word cloud | — | fg=color.text.secondary; topic=color.accent | user · pending v14 |
-| other | Network graph | 2D, 3D | person=color.accent; project=color.teal; tag=color.speaker.3; link=color.line | user · pending v14 |
+| other | Word cloud | — | fg=color.text.secondary; topic=color.accent | user: 2026-12-10 |
+| other | Network graph | 2D, 3D | person=color.accent; project=color.teal; tag=color.speaker.3; link=color.line | user: 2026-12-10 |
 | other | Milestone strand | — | rail=color.line; dot=color.accent | user: 2026-11-24 |
 | other | Stats block | — | hover=color.hover; bars=color.accent; handle=color.sidebar; border=color.line | user: 2026-11-24 |
 
@@ -158,7 +158,7 @@ Source: user: 2026-11-13
 - One main window holds search, Meetings, Dictations, Settings and each meeting as pages; its size and place persist — code: App/Main/WindowFramePolicy.swift:14
 - A page is a centred, scrolling column under its display-serif title — code: App/Design/PageColumn.swift:6
 - Sidebar fit: while Settings shows, the stats block and the usage table step aside so every section fits at 900 by 600; elsewhere the stats block drops its trend, then hides, when the sidebar is short — user: 2026-11-25
-- Sidebar fit in Settings: section rows take the 24px small control height and sit flush, so five destination rows and every section fit at 900 by 600 — user · pending v14
+- Sidebar fit in Settings: section rows take the 24px small control height and sit flush, so five destination rows and every section fit at 900 by 600 — user: 2026-12-10
 
 ### Iconography & Motion
 
@@ -168,8 +168,8 @@ Source: user: 2026-11-13
 - An app is shown as a rounded tile with its initials, coloured by a hash of its bundle ID — code: App/History/AppGlyph.swift:5
 - Motion lives in the dictation overlay, the pulse bars and the test-call level bars, and honours Reduce Motion — code: App/Design/StatusLine.swift:84
 - Timeline: on opening, a panel plays once when it first comes into view; figures count up over 0.9s and charts draw in over 0.45 to 0.7s; Reduce Motion shows final values at once — user: 2026-11-24
-- Graph nodes are bare filled SF Symbols (person.fill, folder.fill, lightbulb.fill) and person.2.fill marks meetings — user · pending v14
-- Graph: on opening, figures fade in and glide to their places over 0.9s with links following; re-centring takes 0.5s and the change between 2D and 3D 0.7s; the 3D graph makes one slow turn of about 50s and rests; Reduce Motion shows everything in place with no turn — user · pending v14
+- Graph nodes are bare filled SF Symbols (person.fill, folder.fill, lightbulb.fill) and person.2.fill marks meetings — user: 2026-12-10
+- Graph: on opening, figures fade in and glide to their places over 0.9s with links following; re-centring takes 0.5s and the change between 2D and 3D 0.7s; the 3D graph makes one slow turn of about 50s and rests; Reduce Motion shows everything in place with no turn — user: 2026-12-10
 
 ### Copy Tone
 
@@ -190,7 +190,7 @@ Source: user: 2026-11-13
 - Do: a quiet pill used as a name or row action keeps a color.text.secondary label that turns color.accent on hover or keyboard focus and color.recording when destructive — code: App/Design/PillButtonStyle.swift:12
 - Do: chart series take color.teal for dictation, color.accent for meetings, color.speaker.1 for summaries, color.speaker.3 for naming and color.text.tertiary for unsplit spend — user: 2026-11-24
 - Do: shade a heat cell from color.hover for nothing through three mixes of color.accent to color.accent for the most — user: 2026-11-24
-- Do: graph figures take color.accent for people, color.teal for projects and color.speaker.3 for tags; in the 3D view each figure repeats in a soft tone (color.accent.soft, color.teal.soft, color.hover) set back behind it — user · pending v14
+- Do: graph figures take color.accent for people, color.teal for projects and color.speaker.3 for tags; in the 3D view each figure repeats in a soft tone (color.accent.soft, color.teal.soft, color.hover) set back behind it — user: 2026-12-10
 - Don't: shadows inside a window, only dialogs and menus lift — user: 2026-11-13
 - Don't: bundled fonts, display type is the system serif — user: 2026-11-13
 - Don't: restyle the dictation overlay; it keeps its own visual system — user: 2026-11-13
@@ -294,12 +294,12 @@ Source: user: 2026-11-13
 | 92 | While Settings shows, the sidebar hides the usage table as well as the stats block, so every Settings section fits at the 900 by 600 minimum | user | 2026-11-25 | active |
 | 93 | Chip gains an Add variant: a dashed color.line border, a color.text.secondary label and a leading plus, which opens an inline field | user | 2026-12-03 | active |
 | 94 | Pill menu gains a Set state (color.accent.soft fill, color.accent label, no border) for a menu holding a choice, an Empty state (dashed color.line border, color.text.secondary label) and an optional leading SF Symbol | user | 2026-12-03 | active |
-| 95 | Network graph is a component: bare figures joined by hairline links, a figure's size its meetings and a link's weight the meetings two nodes share, shown in 2D or 3D | user | 2026-12-10 | pending v14 |
-| 96 | Word cloud is a component of the Graph page: wrapped words in the display serif at four sizes, summary-heading words in color.accent | user | 2026-12-10 | pending v14 |
-| 97 | Graph figures take color.accent for people, color.teal for projects and color.speaker.3 for tags; in the 3D view each figure repeats in a soft tone set back behind it | user | 2026-12-10 | pending v14 |
-| 98 | Graph nodes are bare filled SF Symbols (person.fill, folder.fill, lightbulb.fill) and person.2.fill marks meetings | user | 2026-12-10 | pending v14 |
-| 99 | Graph motion: on opening, figures fade in and glide to their places over 0.9s with links following; re-centring takes 0.5s and the change between 2D and 3D 0.7s; the 3D graph makes one slow turn of about 50s and rests; Reduce Motion shows everything in place with no turn | user | 2026-12-10 | pending v14 |
-| 100 | In Settings the sidebar's section rows take the 24px small control height and sit flush, so five destination rows and every section fit at 900 by 600 | user | 2026-12-10 | pending v14 |
+| 95 | Network graph is a component: bare figures joined by hairline links, a figure's size its meetings and a link's weight the meetings two nodes share, shown in 2D or 3D | user | 2026-12-10 | active |
+| 96 | Word cloud is a component of the Graph page: wrapped words in the display serif at four sizes, summary-heading words in color.accent | user | 2026-12-10 | active |
+| 97 | Graph figures take color.accent for people, color.teal for projects and color.speaker.3 for tags; in the 3D view each figure repeats in a soft tone set back behind it | user | 2026-12-10 | active |
+| 98 | Graph nodes are bare filled SF Symbols (person.fill, folder.fill, lightbulb.fill) and person.2.fill marks meetings | user | 2026-12-10 | active |
+| 99 | Graph motion: on opening, figures fade in and glide to their places over 0.9s with links following; re-centring takes 0.5s and the change between 2D and 3D 0.7s; the 3D graph makes one slow turn of about 50s and rests; Reduce Motion shows everything in place with no turn | user | 2026-12-10 | active |
+| 100 | In Settings the sidebar's section rows take the 24px small control height and sit flush, so five destination rows and every section fit at 900 by 600 | user | 2026-12-10 | active |
 
 ### Drift
 

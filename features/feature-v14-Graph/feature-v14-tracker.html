@@ -966,7 +966,7 @@
         </span>
         <span class="step-label">Plan</span>
       </li>
-      <li class="step" data-stage="implement" data-state="pending">
+      <li class="step" data-stage="implement" data-state="complete">
         <span class="step-indicator" aria-hidden="true">
           <span class="step-check">&#10003;</span>
           <span class="step-number">4</span>
@@ -1375,16 +1375,46 @@
 
     <section class="panel" role="tabpanel"
              id="panel-implementation" aria-labelledby="tab-implementation" hidden>
-      <p class="section-timestamp">Awaiting /feature-implement</p>
+      <p class="section-timestamp">Updated 2026-12-10 21:28 UTC</p>
       <!-- usage:IMPLEMENTATION_USAGE_CHIP --><!-- /usage:IMPLEMENTATION_USAGE_CHIP -->
       <article class="panel-section">
         <h2 class="section-label">Highlights</h2>
-        <div class="bullets"><p class="empty">Not yet filled — pending /feature-implement.</p></div>
+        <div class="bullets"><ul>
+<li>Stages completed: 25/25 (24 planned + Stage 25 dead-code cleanup)</li>
+<li>Tests: core 2,144 in 21 targets; app 811 in 73 suites; appcast scripts 26 — all passing</li>
+<li>Design coverage: 40/40 requirements; R2 (sidebar fit) is verified by hand only</li>
+<li>Pre-existing failures excluded: None</li>
+<li>Dead-code orphans removed: 1 (Stage 25)</li>
+<li>Deviations from plan: recorded per stage in the plan (about 60 items, none changing the design)</li>
+<li>Parallel: 13 stages built in 4 parallel batches in worktrees, no conflicts</li>
+<li>Defects found and fixed on the way: a failed delete or rename lost its error message (Stage 13); a 2D ↔ 3D switch jumped instead of gliding (Stage 23)</li>
+<li>Pending: hand checks of Stages 7, 9, 13, 16, 17, 20–24 (live app, one paid Tag older meetings run)</li>
+</ul></div>
         <!-- usage:IMPLEMENTATION_USAGE --><!-- /usage:IMPLEMENTATION_USAGE -->
       </article>
       <article class="panel-section">
         <h2 class="section-label">Detail</h2>
-        <div class="prose"><p class="empty">Not yet filled — pending /feature-implement.</p></div>
+        <div class="prose"><h3>Stages completed</h3><ul><li>Stage 1 — MWGraph module, the people rule and the ranges — <code>8a28283</code></li><li>Stage 2 — MeetingReading.meeting(_:) and VoiceStore.readPeople — <code>2f71695</code></li><li>Stage 3 — The filing marker, the filing cost and MeetingStore.amend — <code>72854d8</code> (parallel, batch 3)</li><li>Stage 4 — MeetingFacet and MeetingGraph — <code>d4ce1d2</code> (parallel, batch 4)</li><li>Stage 5 — GraphCut and GraphFocus — <code>55ffd81</code> (parallel, batch 5)</li><li>Stage 6 — Movers — <code>d2c1539</code> (parallel, batch 5)</li><li>Stage 7 — GraphLayout and GraphProjection — <code>e51a9fe</code> (parallel, batch 5)</li><li>Stage 8 — GraphQuery — <code>f62364f</code> (parallel, batch 6)</li><li>Stage 9 — mini-whisper meetings graph and get_graph — <code>2b4fc3d</code></li><li>Stage 10 — The four graph keys in config.json — <code>bab0b13</code> (parallel, batch 3)</li><li>Stage 11 — WordTally and WordCloud — <code>ed41c57</code> (parallel, batch 3)</li><li>Stage 12 — WordCache and the reconciler&#x27;s word step — <code>67602f4</code> (parallel, batch 4)</li><li>Stage 13 — Word counts in the app, the delete hook, Reset, and Phase A documents — <code>5a60f11</code> (parallel, batch 5)</li><li>Stage 14 — BackfillPrompt and BackfillSurvey — <code>fa307dc</code> (parallel, batch 4)</li><li>Stage 15 — FilingBackfill — <code>cb733ce</code> (parallel, batch 5)</li><li>Stage 16 — Tag older meetings in Settings › Meetings — <code>6b9e519</code> (parallel, batch 6)</li><li>Stage 17 — DS graph colours and the graph figures — <code>fb43d39</code></li><li>Stage 18 — GraphSource and GraphModel — <code>401192e</code></li><li>Stage 19 — GraphScene and GraphMotion — <code>09d51e9</code></li><li>Stage 20 — Navigation, the sidebar and the page shell — <code>533e906</code></li><li>Stage 21 — The People and topics panel in 2D — <code>fd7e1e5</code></li><li>Stage 22 — Rising and fading, and Words — <code>a11a7e1</code></li><li>Stage 23 — The 3D view — <code>1a92b4c</code></li><li>Stage 24 — Phase C documents and acceptance — <code>5ca9926</code></li><li>Stage 25 — Dead-code cleanup — <code>f247d22</code></li></ul>
+<h3>Tests &amp; lint</h3><ul><li>Core <code>swift test</code>: 1,903 → 2,144 tests, 20 → 21 targets (MWGraphTests), 0 failures.</li><li>App <code>xcodebuild test</code>: 682 → 811 tests, 63 → 73 suites, TEST SUCCEEDED.</li><li>No lint, format or type-check tools are configured; the Swift 6 compiler with complete strict concurrency is the type check.</li><li>Baseline failures excluded from regression gating: none.</li></ul>
+<h3>Design coverage</h3><table><thead><tr><th>Requirements</th><th>Verified by</th></tr></thead><tbody>
+<tr><td>R1, R3</td><td>MainNavigationModelTests, MenuModelTests, MainWindowModelTests, GraphModelTests</td></tr>
+<tr><td>R2</td><td>By hand at 900 × 600 (pending)</td></tr>
+<tr><td>R4–R8</td><td>MeetingFacetTests, MeetingGraphTests, PersonIndexTests, GraphRangeTests</td></tr>
+<tr><td>R9–R11</td><td>GraphCutTests, GraphFocusTests, GraphModelTests, GraphGeometryTests</td></tr>
+<tr><td>R12, R35</td><td>GraphLayoutTests, GraphProjectionTests, GraphSceneTests, GraphPanelTests</td></tr>
+<tr><td>R13, R14, R34</td><td>GraphModelTests, GraphSourceTests, ConfigCodingTests</td></tr>
+<tr><td>R15–R17</td><td>MoversTests, MoversPanelTests, GraphModelTests</td></tr>
+<tr><td>R18–R21</td><td>WordTallyTests, WordCloudTests, WordCacheTests, MeetingReconcilerTests, MeetingsListModelTests, WordCloudViewTests</td></tr>
+<tr><td>R22–R29</td><td>MeetingFilingTests, MeetingModelTests, MeetingStoreTests, BackfillPromptTests, BackfillSurveyTests, FilingBackfillTests, BackfillModelTests, MeetingCoordinatorTests, MeetingWindowModelTests</td></tr>
+<tr><td>R30, R31</td><td>GraphQueryTests, MeetingsCLITests, MCPServerTests</td></tr>
+<tr><td>R32, R36</td><td>Log assertions with CapturingLogSink (CLI, reconcile, backfill, graph lines); GraphSourceTests</td></tr>
+<tr><td>R33</td><td>Package.swift unchanged in dependencies; no new third-party code</td></tr>
+<tr><td>R37, R38</td><td>Accessibility labels in GraphPanelTests/WordCloudViewTests; DSTests, GraphFigureTests</td></tr>
+<tr><td>R39</td><td>MeetingFilingTests, MeetingModelTests (older meeting.json), ConfigCodingTests (older config)</td></tr>
+<tr><td>R40</td><td>CHANGELOG, README, CLAUDE.md, v11 design and plan amended</td></tr>
+</tbody></table>
+<h3>Deviations from plan</h3><p>Recorded stage by stage under <em>Deviations from plan</em> in the plan file. None changes the design's behaviour; the larger ones: Stage 12's <code>reconcile()</code> also reports word changes; Stage 8's JSON keys come out sorted; Stage 8's agent focus is not cut to 12 neighbours; Stage 15 counts a block that stores nothing as skipped.</p>
+<h3>Notes</h3><ul><li>Branch <code>main</code>, ahead of <code>origin/main</code>; nothing pushed.</li><li>Open question: in 3D, a turn interrupted by leaving the page continues by wall-clock time on return.</li><li>The design-language decisions 95–100 were settled to active.</li></ul></div>
       </article>
     </section>
 

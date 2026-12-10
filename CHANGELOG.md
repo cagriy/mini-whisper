@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+### Added
+
+- Graph page, after Timeline: ⌘4, or Graph… in the menu-bar menu. The people, projects and tags
+  you meet most, joined by the meetings they share, in 2D or 3D. Click one to see its strongest
+  links and the meetings behind them; Esc steps back. Built on this Mac from the meetings you
+  keep.
+- Rising and fading: what gained or lost share of your meetings in the last 30 days.
+- Word cloud of the nouns heard most in the meetings you keep, 20 to 100 words; a word opens
+  Search. Its counts are kept in `word-counts.json` beside your meetings, and leave with them.
+- Tag older meetings, in Settings › Meetings › Projects: files meetings summarised before
+  projects and tags existed, one request a meeting from its summary, after stating the cost.
+- `mini-whisper meetings graph [--range all|12m|90d] [--focus <name-or-id>]` and the MCP tool
+  `get_graph`, read-only.
+
+### Changed
+
+- Settings sidebar rows are more compact, so every section fits at the smallest window.
+- Settings › Statistics says the word cloud keeps its own count.
+
+### Fixed
+
+- A failed meeting delete or rename now shows its error; it used to vanish as the list reloaded.
+
 ## [0.9.0b11] - 2026-12-10
 
 ### Fixed

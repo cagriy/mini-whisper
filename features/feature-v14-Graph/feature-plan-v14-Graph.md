@@ -590,6 +590,12 @@ Read the `✔/✘ Test run with N tests…` lines, not the XCTest `Executed 0 te
 
 **Risks specific to this stage:** None.
 
+### Stage 25 — Dead-code cleanup
+**Goal:** Remove orphans the closing dead-code sweep found against the pre-v14 baseline.
+**Category:** behaviour-preserving deletion — added by `/feature-implement`'s Step 7.
+**Touches:** `AppTests/GraphSourceTests.swift` (the `Fixture.library` stored property, assigned and never read).
+**Definition of done:** The periphery sweep's new findings are either removed or explained: `GraphQuery`'s Encodable fields and `GraphCanvas.Showing.playID` are read through synthesised conformances; `GraphRect`, `LayoutNode.box(at:)` and `WordCloud.Term.weight` are reached from the core test targets, which the app-scheme scan does not index. App tests green.
+
 ## Cross-cutting concerns
 
 - **Security**
@@ -678,6 +684,7 @@ None — plan matches design v14 exactly.
 | 13 | Stage 22 | serial | Edits `GraphPage.swift` after Stage 21. |
 | 14 | Stage 23 | serial | Edits `GraphPanel.swift` and `GraphCanvas.swift` after Stage 21. |
 | 15 | Stage 24 | serial | Documents and acceptance of the finished page. |
+| 16 | Stage 25 | serial | Dead-code cleanup added by the closing sweep. |
 
 **Critical path:** Stage 1 → Stage 2 → Stage 3 → Stage 4 → Stage 6 → Stage 8 → Stage 9 → Stage 17 → Stage 18 → Stage 19 → Stage 20 → Stage 21 → Stage 22 → Stage 23 → Stage 24 (15 of 24 stages).
 
