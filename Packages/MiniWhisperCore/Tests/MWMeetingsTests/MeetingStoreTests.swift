@@ -234,6 +234,17 @@ import MWMeetings
         #expect(FileManager.default.fileExists(atPath: fixture.indexURL.path) == false)
     }
 
+    @Test func readerReturnsMeetingJSONAlone() async throws {
+        let fixture = try Fixture()
+        let created = MeetingFixtures.northwind()
+        try await fixture.store.create(created.meeting)
+        try await fixture.store.rewriteSegments(created.segments, of: created.meeting.id)
+
+        let reader: any MeetingReading = MeetingStore(directory: fixture.root)
+
+        #expect(try reader.meeting(created.meeting.id) == created.meeting)
+    }
+
     @Test func readerSeesCompleteFilesWhileTheActorWrites() async throws {
         let fixture = try Fixture()
         let meeting = MeetingFixtures.northwind().meeting

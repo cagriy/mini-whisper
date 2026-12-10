@@ -357,6 +357,36 @@ import MWVoices
         #expect((json["people"] as? [[String: Any]])?.first?["name"] as? String == "Alicia")
     }
 
+    // MARK: - Read without the store
+
+    @Test func readPeopleReturnsThePeopleOfAWrittenFile() async throws {
+        let directory = try TempDirectory()
+        let store = VoiceStore(directory: directory.url)
+        let tamsin = try await create("Tamsin", in: store)
+        let user = try await store.user(named: "Wren", at: day(1))
+
+        #expect(VoiceStore.readPeople(directory: directory.url) == [tamsin, user])
+    }
+
+    @Test func readPeopleOfAMissingDirectoryIsNoOne() throws {
+        let directory = try TempDirectory()
+
+        #expect(VoiceStore.readPeople(directory: directory.url.appendingPathComponent("absent")).isEmpty)
+    }
+
+    @Test func readPeopleLeavesAnUnreadableFileInPlaceAndWritesNoBackup() throws {
+        let directory = try TempDirectory()
+        let file = directory.file("voices.json")
+        let corrupt = Data(#"{"schema":1,"people":[{"name":"Tamsin","#.utf8)
+        try corrupt.write(to: file)
+
+        let people = VoiceStore.readPeople(directory: directory.url)
+
+        #expect(people.isEmpty)
+        #expect(try Data(contentsOf: file) == corrupt)
+        #expect(!FileManager.default.fileExists(atPath: directory.file("voices.json.bak").path))
+    }
+
     @Test func anUnreadableFileMovesToBakAndTheStoreStartsEmpty() async throws {
         let directory = try TempDirectory()
         let file = directory.file("voices.json")

@@ -4,10 +4,7 @@ import MWSupport
 
 /// The stored meetings the reconciler reads. `modified` is the newest modification of a
 /// meeting's `meeting.json`, `segments.jsonl` and `notes.jsonl`.
-public protocol MeetingSource: Sendable {
-    func index() throws -> [IndexEntry]
-    func load(_ id: UUID) throws -> LoadedMeeting
-    func meeting(_ id: UUID) throws -> Meeting
+public protocol MeetingSource: MeetingReading {
     func modified(_ id: UUID) -> Date?
 }
 

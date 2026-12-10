@@ -16,6 +16,15 @@ public struct RefileError: Error, Equatable, Sendable {
 public protocol MeetingReading: Sendable {
     func index() throws -> [IndexEntry]
     func load(_ id: UUID) throws -> LoadedMeeting
+    /// `meeting.json` alone.
+    func meeting(_ id: UUID) throws -> Meeting
+}
+
+extension MeetingReading {
+    /// For a reader with no cheaper path to `meeting.json`.
+    public func meeting(_ id: UUID) throws -> Meeting {
+        try load(id).meeting
+    }
 }
 
 /// `meetings/`: `index.json` plus one 0700 folder per meeting holding 0600 files

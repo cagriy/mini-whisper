@@ -43,6 +43,14 @@ public actor VoiceStore {
 
     // MARK: - Reads
 
+    /// Decodes `voices.json` and nothing else, for a reader outside the app such as an agent: an
+    /// absent or unreadable file is no people and is left where it is, unlike `readFromDisk()`.
+    public static func readPeople(directory: URL) -> [Person] {
+        let url = directory.appendingPathComponent("voices.json")
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        return (try? MeetingCoding.decoder().decode(File.self, from: data))?.people ?? []
+    }
+
     public func people() -> [Person] {
         current()
     }

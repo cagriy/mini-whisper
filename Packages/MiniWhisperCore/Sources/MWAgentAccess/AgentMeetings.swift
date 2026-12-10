@@ -20,4 +20,11 @@ public struct AgentMeetings: MeetingReading {
         guard loaded.meeting.test == nil else { throw CocoaError(.fileReadNoSuchFile) }
         return loaded
     }
+
+    /// A test meeting throws what a missing meeting folder throws.
+    public func meeting(_ id: UUID) throws -> Meeting {
+        let meeting = try base.meeting(id)
+        guard meeting.test == nil else { throw CocoaError(.fileReadNoSuchFile) }
+        return meeting
+    }
 }

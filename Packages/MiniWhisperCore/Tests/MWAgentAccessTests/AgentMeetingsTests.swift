@@ -92,6 +92,21 @@ private struct SeededWithTestCall {
         #expect(try seeded.reader.load(MeetingFixtures.northwindID) == seeded.store.load(MeetingFixtures.northwindID))
     }
 
+    @Test func meetingReturnsAKeptMeetingsFile() async throws {
+        let seeded = try await SeededWithTestCall()
+
+        let meeting = try seeded.reader.meeting(MeetingFixtures.northwindID)
+
+        #expect(meeting == (try seeded.store.meeting(MeetingFixtures.northwindID)))
+    }
+
+    @Test func meetingOfATestMeetingThrowsAsForAMissingOne() async throws {
+        let seeded = try await SeededWithTestCall()
+        try #require(try seeded.store.meeting(testID).test != nil)
+
+        #expect(throws: CocoaError(.fileReadNoSuchFile)) { try seeded.reader.meeting(testID) }
+    }
+
     @Test func cliListAndSearchNeverShowATestMeeting() async throws {
         let seeded = try await SeededWithTestCall()
         try #require(run(["search", "migration"], seeded.store).out.contains(fullID))
