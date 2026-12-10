@@ -723,3 +723,7 @@ None — plan matches design v14 exactly.
   - `SettingsModel` keeps `BackfillModel.hasKey` in step from `refreshKeys()` and `saveKey`, reusing Settings › Keys' own check, instead of a key-presence closure.
   - One `KeyedAnthropicClient` is now built in `startNormal` and shared by the meeting pipeline and the backfill. A new `applicationWillTerminate` cancels a running backfill.
   - Counts of one read in the singular ("1 summarised meeting has…", "Tag 1 older meeting?"); a trailing period is dropped from a stop reason; the cancelled line uses the Info style.
+- **Stage 9.**
+  - `MeetingsCLI.init` and `MCPServer.init` also take `now: @escaping @Sendable () -> Date = { Date() }`, so the tests pin the ranges; both read the calendar as `Calendar.current` in their `timeZone`.
+  - The list's option parser became one `options(_:_:)` shared by `list` and `graph`; an option's value may not be another of its options or `--json`.
+  - An unknown MCP range reads "range must be all, 12m or 90d"; an unreadable index exits 2 with `GraphQueryError.unreadable`'s line.
