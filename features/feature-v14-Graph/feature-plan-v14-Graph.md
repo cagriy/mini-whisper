@@ -699,3 +699,13 @@ None — plan matches design v14 exactly.
   - `WordCache.clear()` writes an empty schema-1 document rather than deleting the file.
   - The `MeetingRow.Costs.summary` doc comment in `StatsRows.swift` now names the filing cost (handed forward from Stage 3).
 - **Stage 14.** `BackfillSurvey.candidates` holds meeting ids, since the run re-reads each meeting; `BackfillSurvey` has a public memberwise init for app-test stubs. `FilingPrompt.block(_:_:)` is internal instead of private, and the lines `rule` and `standaloneRule` share live in one private helper.
+- **Stage 5.** Focus neighbours are selected as the `limit` strongest (ties by node rank) and displayed people, projects, tags, strongest first within each kind. The link cap rounds down as the plan says (`5 × nodes / 4`); the mockup's `Math.round` differs at 6 nodes.
+- **Stage 6.** `Movers` builds one `MeetingGraph` (kinds Both) over both windows' facets and counts each node per window by intersecting `meetings(of:)` with the window's ids, rather than one graph per window; it gives the newest name and the rank tie-break in one pass. A move of 10 points is tested in integers, so exactly 10 is in. Added `MoverList.isEmpty` and the `Movers` limit constants.
+- **Stage 7.**
+  - Added `GraphRect` and `LayoutNode.box(at:)`, one definition of a label box for the tests and the drawing; `ProjectedPoint` as `project(_:)`'s result; `GraphCamera.depth` (0 flat … 1 full), so the 2D ↔ 3D change moves depth, turn and tilt together.
+  - `LayoutNode` carries the figure radius. `settle2D` ends in a three-step overlap resolution (nudge passes, re-placement heaviest first, then evenly spaced rows when the canvas is too small).
+  - `sphere` is a plain Fibonacci sphere; the mockup's focus-sphere stretch is left to the app.
+- **Stage 13.**
+  - A failed whole-meeting delete or rename now keeps its error message after the list reloads; `reload()` used to clear it at once (found by `aFailedDeleteReportsNothing`, fixed in `confirmDeletion` and `rename`, with `aFailedRenameKeepsItsErrorAfterTheReload` added).
+  - The test-only `RefusingWrites` wrapper lives in `MeetingsListModelTests`, since `StubMeetingLibrary.swift` was outside the stage.
+  - v11 plan: Stage 22's `PeopleStats.compute` keeps `people: [Person]` and keys speakers through `PersonIndex(people:)`; Stages 25 and 27 are retitled without Words, and "eleven panels" becomes "ten".
