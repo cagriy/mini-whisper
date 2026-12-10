@@ -1,9 +1,9 @@
 import MWGraph
 import SwiftUI
 
-/// The People and topics panel (design §5 Interfaces › Graph page; R8, R10, R11, R14, R37): the Back
-/// pill and the kinds switch, the graph with its focus list, the hover line and legend, the caption, and
-/// the pointer to Tag older meetings. The graph is drawn in 2D.
+/// The People and topics panel (design §5 Interfaces › Graph page; R8, R10–R12, R14, R37): the Back
+/// pill, the 2D / 3D and kinds switches, the graph with its focus list, the hover line and legend, the
+/// caption, and the pointer to Tag older meetings.
 struct GraphPanel: View {
     @Bindable var model: GraphModel
 
@@ -28,6 +28,7 @@ struct GraphPanel: View {
         let focus: GraphFocus?
         let size: CGSize
         let stacked: Bool
+        let three: Bool
     }
 
     var body: some View {
@@ -55,7 +56,10 @@ struct GraphPanel: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(
-            of: Layout(nodes: model.whole.nodes, links: model.whole.links, focus: model.focus, size: canvasSize, stacked: stacked),
+            of: Layout(
+                nodes: model.whole.nodes, links: model.whole.links, focus: model.focus, size: canvasSize,
+                stacked: stacked, three: model.dimensions == .three
+            ),
             initial: true
         ) { _, layout in
             picture = Self.picture(for: layout)
@@ -73,6 +77,11 @@ struct GraphPanel: View {
                 .foregroundStyle(DS.Colors.text)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
+            SegmentedPill(
+                selection: Binding(get: { model.dimensions }, set: { model.setDimensions($0) }),
+                options: [(.two, "2D"), (.three, "3D")]
+            )
+            .accessibilityLabel("View")
             SegmentedPill(
                 selection: Binding(get: { model.kinds }, set: { kinds in Task { await model.setKinds(kinds) } }),
                 options: [(.people, "People"), (.topics, "Topics"), (.both, "Both")]
@@ -147,10 +156,17 @@ struct GraphPanel: View {
     }
 
     private var hoverLine: String {
-        guard let id = model.hovered, let graph = model.content?.graph,
-              let node = graph.nodes.first(where: { $0.id == id })
-        else { return "Click a person or topic to see its meetings." }
-        let linked = graph.links.count { $0.a == id || $0.b == id }
+        let graph = model.content?.graph
+        let node = model.hovered.flatMap { id in graph?.nodes.first { $0.id == id } }
+        let linked = node.map { node in graph?.links.count { $0.a == node.id || $0.b == node.id } ?? 0 } ?? 0
+        return Self.hoverLine(node, linked: linked, three: model.dimensions == .three)
+    }
+
+    /// The line under the graph: the hovered node, or at rest what a click does, and in 3D a drag.
+    static func hoverLine(_ node: GraphNode?, linked: Int, three: Bool) -> String {
+        guard let node else {
+            return (three ? "Drag to turn the graph. " : "") + "Click a person or topic to see its meetings."
+        }
         return "\(node.name) · \(node.kind.rawValue) · \(GraphCanvas.meetings(node.meetings)) · linked to \(linked)"
             + (linked == 1 ? " other" : " others")
     }
@@ -164,8 +180,10 @@ struct GraphPanel: View {
 
     private static func picture(for layout: Layout) -> GraphPicture? {
         guard layout.size.width > 0 else { return nil }
-        if let focus = layout.focus { return .focus(focus, size: layout.size, stacked: layout.stacked) }
-        return .whole(layout.nodes, links: layout.links, size: layout.size)
+        if let focus = layout.focus {
+            return .focus(focus, size: layout.size, stacked: layout.stacked, three: layout.three)
+        }
+        return .whole(layout.nodes, links: layout.links, size: layout.size, three: layout.three)
     }
 }
 

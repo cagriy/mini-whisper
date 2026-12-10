@@ -31,6 +31,32 @@ enum GraphGeometry {
             .id
     }
 
+    /// The 3D focus view's neighbours: the sphere stretched across and flattened, as in the mockup.
+    static func focusSphere(count: Int, radius: Double) -> [GraphPoint] {
+        GraphLayout.sphere(count: count, radius: radius).map { GraphPoint(x: $0.x * 1.2, y: $0.y * 0.92, z: $0.z) }
+    }
+
+    /// `GraphLayout.settle3D`'s points, laid out for a 672-pt canvas, on one `width` wide.
+    static func scaled(_ points: [String: GraphPoint], width: Double) -> [String: GraphPoint] {
+        let factor = width / GraphCamera.referenceWidth
+        return points.mapValues { GraphPoint(x: $0.x * factor, y: $0.y * factor, z: $0.z * factor) }
+    }
+
+    /// The top-leading corner of a neighbour's label, `width` by `lineHeight`. In 2D it sits beside the
+    /// figure on the orbit's flanks, away from the centre, and over or under it at the top and the
+    /// bottom; in 3D, as the sphere turns, always under it.
+    static func neighbourLabel(
+        at point: CGPoint, radius: CGFloat, centre: CGPoint?, width: CGFloat, lineHeight: CGFloat, three: Bool
+    ) -> CGPoint {
+        let under = CGPoint(x: point.x - width / 2, y: point.y + radius + 6)
+        guard !three else { return under }
+        let dx = point.x - (centre?.x ?? point.x), dy = point.y - (centre?.y ?? point.y)
+        let across = dx / max(hypot(dx, dy), 1)
+        if across > 0.15 { return CGPoint(x: point.x + radius + 9, y: point.y - lineHeight / 2) }
+        if across < -0.15 { return CGPoint(x: point.x - radius - 9 - width, y: point.y - lineHeight / 2) }
+        return dy > 0 ? under : CGPoint(x: under.x, y: point.y - radius - 6 - lineHeight)
+    }
+
     static func isDrag(_ translation: CGSize) -> Bool {
         hypot(translation.width, translation.height) >= dragThreshold
     }
@@ -71,7 +97,10 @@ struct GraphPicture: Equatable {
 
     /// The focus centre's radius.
     static let centreRadius: CGFloat = 16
-    /// The focus orbit's radius beside the list, and with the list stacked under the graph.
+    /// The whole view's middle stands this far above the canvas's.
+    static let wholeLift = 6.0
+    /// The focus orbit's radius beside the list, and with the list stacked under the graph; in 3D the
+    /// radius of the sphere.
     static let orbit = 104.0
     static let stackedOrbit = 132.0
     /// Beside the list the centre stands at this share of the width, as in the mockup (200 of 672 pt).
@@ -83,9 +112,28 @@ struct GraphPicture: Equatable {
     /// A neighbour's name longer than this is cut, so the orbit's labels keep clear of the list.
     static let neighbourName = 13
 
-    /// The whole view in 2D, its labels measured to keep clear of each other.
+    /// How the canvas moves from `old` to `new` once any opening has played: the same nodes on a new
+    /// size move at once, and so does the first picture of a return, which finds the scene showing it
+    /// already, turned as it was left in 3D (R3); anything else, the switch between 2D and 3D included,
+    /// glides.
+    static func motion(from old: GraphPicture?, to new: GraphPicture, showing: GraphScene.Target) -> GraphScene.Motion {
+        if let old {
+            let same = old.looks == new.looks && old.target.links == new.target.links
+                && old.target.three == new.target.three
+            return same ? .none : .change
+        }
+        var shown = showing
+        if shown.three, new.target.three {
+            shown.camera.turn = new.target.camera.turn
+            shown.camera.tilt = new.target.camera.tilt
+        }
+        return shown == new.target ? .none : .change
+    }
+
+    /// The whole view: in 2D its labels measured to keep clear of each other, in 3D in the ball
+    /// `settle3D` fills.
     @MainActor
-    static func whole(_ nodes: [GraphNode], links: [GraphLink], size: CGSize) -> GraphPicture {
+    static func whole(_ nodes: [GraphNode], links: [GraphLink], size: CGSize, three: Bool) -> GraphPicture {
         let label = DS.TextStyle.meta
         let layout = nodes.map { node in
             let measured = (node.name as NSString).size(withAttributes: [.font: label.nsFont])
@@ -94,8 +142,12 @@ struct GraphPicture: Equatable {
                 radius: GraphFigure.radius(meetings: node.meetings)
             )
         }
-        let points = GraphLayout.settle2D(layout, links: links, size: GraphSize(width: size.width, height: size.height))
-        let origin = GraphPoint(x: size.width / 2, y: size.height / 2)
+        let origin = GraphPoint(x: size.width / 2, y: size.height / 2 - wholeLift)
+        // Relative to the origin.
+        let points = three
+            ? GraphGeometry.scaled(GraphLayout.settle3D(layout, links: links), width: size.width)
+            : GraphLayout.settle2D(layout, links: links, size: GraphSize(width: size.width, height: size.height))
+                .mapValues { GraphPoint(x: $0.x - origin.x, y: $0.y - origin.y) }
         var looks: [String: Look] = [:]
         let placements = nodes.enumerated().compactMap { rank, node -> GraphScene.Placement? in
             guard let point = points[node.id] else { return nil }
@@ -103,24 +155,27 @@ struct GraphPicture: Equatable {
                 node: node, radius: GraphFigure.radius(meetings: node.meetings),
                 role: .whole(strong: rank < strongNames)
             )
-            return GraphScene.Placement(id: node.id, point: GraphPoint(x: point.x - origin.x, y: point.y - origin.y))
+            return GraphScene.Placement(id: node.id, point: point)
         }
         return GraphPicture(
             target: GraphScene.Target(
                 nodes: placements, links: links, origin: origin, orbit: 0,
-                camera: GraphScene.camera(three: false, width: size.width), focus: false
+                camera: GraphScene.camera(three: three, width: size.width), focus: false
             ),
             looks: looks
         )
     }
 
-    /// The focus view in 2D: the centre on its orbit, the neighbours round it.
-    static func focus(_ focus: GraphFocus, size: CGSize, stacked: Bool) -> GraphPicture {
+    /// The focus view: the centre on its orbit with the neighbours round it, or in 3D on a sphere round
+    /// it with no orbit drawn.
+    static func focus(_ focus: GraphFocus, size: CGSize, stacked: Bool, three: Bool) -> GraphPicture {
         let radius = stacked ? stackedOrbit : orbit
         let origin = GraphPoint(
             x: stacked ? size.width / 2 : size.width * focusCentre, y: size.height / 2 - focusLift
         )
-        let points = GraphLayout.orbit(count: focus.neighbours.count, radius: radius)
+        let points = three
+            ? GraphGeometry.focusSphere(count: focus.neighbours.count, radius: radius)
+            : GraphLayout.orbit(count: focus.neighbours.count, radius: radius)
         var looks = [focus.centre.id: Look(node: focus.centre, radius: centreRadius, role: .centre)]
         var placements = [GraphScene.Placement(id: focus.centre.id, point: GraphPoint(x: 0, y: 0))]
         for (neighbour, point) in zip(focus.neighbours, points) {
@@ -132,16 +187,17 @@ struct GraphPicture: Equatable {
         }
         return GraphPicture(
             target: GraphScene.Target(
-                nodes: placements, links: focus.neighbours.map(\.link), origin: origin, orbit: radius,
-                camera: GraphScene.camera(three: false, width: size.width), focus: true
+                nodes: placements, links: focus.neighbours.map(\.link), origin: origin, orbit: three ? 0 : radius,
+                camera: GraphScene.camera(three: three, width: size.width), focus: true
             ),
             looks: looks
         )
     }
 }
 
-/// Draws the model's scene in a `Canvas` that redraws only while it moves (R36); hover, taps and
-/// one accessibility button a drawn node (R37).
+/// Draws the model's scene in a `Canvas` that redraws only while it moves (R36): nearer figures over
+/// farther ones, each in 3D over its soft tone and fading with depth. Hover, taps, a drag that turns the
+/// 3D graph, and one accessibility button a drawn node (R37).
 struct GraphCanvas: View {
     @Bindable var model: GraphModel
     let picture: GraphPicture
@@ -152,6 +208,8 @@ struct GraphCanvas: View {
     @State private var rested = 0
     /// Every look shown since the canvas appeared, so leaving nodes keep theirs while they fade.
     @State private var looks: [String: GraphPicture.Look] = [:]
+    /// The drag's movement handed to the scene so far; nil until the movement is a drag.
+    @State private var dragged: CGSize?
 
     private struct Showing: Equatable {
         let picture: GraphPicture
@@ -180,10 +238,24 @@ struct GraphCanvas: View {
             case .ended: hover(nil)
             }
         }
-        .gesture(DragGesture(minimumDistance: 0).onEnded { drag in
-            guard !GraphGeometry.isDrag(drag.translation) else { return }
-            if let id = hit(drag.location) { activate(id) }
-        })
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    guard dragged != nil || GraphGeometry.isDrag(drag.translation) else { return }
+                    let done = dragged ?? .zero
+                    let dx = drag.translation.width - done.width, dy = drag.translation.height - done.height
+                    model.scene.drag(dx: dx, dy: dy, at: Self.now)
+                    dragged = drag.translation
+                }
+                .onEnded { drag in
+                    defer { dragged = nil }
+                    if dragged != nil || GraphGeometry.isDrag(drag.translation) {
+                        model.scene.dragEnded(at: Self.now)
+                    } else if let id = hit(drag.location) {
+                        activate(id)
+                    }
+                }
+        )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(summary)
         .accessibilityChildren { buttons }
@@ -195,20 +267,15 @@ struct GraphCanvas: View {
 
     // MARK: Showing
 
-    /// A new opening plays; the same nodes on a new size are placed at once; anything else glides.
-    /// The first show of a return finds the scene where it was left, and moves nothing (R3).
+    /// A new opening plays; otherwise `GraphPicture.motion` decides.
     private func show(_ picture: GraphPicture, replacing old: GraphPicture?) {
         let motion: GraphScene.Motion
         if model.played != model.playID {
             model.played = model.playID
             motion = .opening
             looks = picture.looks
-        } else if let old, old.looks == picture.looks, old.target.links == picture.target.links {
-            motion = .none
-        } else if old == nil, model.scene.target == picture.target {
-            motion = .none
         } else {
-            motion = .change
+            motion = GraphPicture.motion(from: old, to: picture, showing: model.scene.target)
         }
         looks.merge(picture.looks) { $1 }
         hover(nil)
@@ -304,14 +371,18 @@ struct GraphCanvas: View {
             let point = CGPoint(x: node.x, y: node.y)
             let radius = look.radius * node.scale
             GraphFigure.draw(look.node.kind, radius: radius, at: point, depth: frame.depth, in: &figure)
-            label(look, at: point, radius: radius, centre: centre.map { CGPoint(x: $0.x, y: $0.y) }, in: &figure)
+            label(
+                look, at: point, radius: radius, centre: centre.map { CGPoint(x: $0.x, y: $0.y) },
+                three: picture.target.three, in: &figure
+            )
         }
     }
 
     /// A name's top sits `radius + 6` under its figure, as `LayoutNode.box` keeps clear; a neighbour's
-    /// sits beside it, away from the centre, with the meetings it shares.
+    /// carries the meetings it shares, where `GraphGeometry.neighbourLabel` puts it.
     private func label(
-        _ look: GraphPicture.Look, at point: CGPoint, radius: CGFloat, centre: CGPoint?, in context: inout GraphicsContext
+        _ look: GraphPicture.Look, at point: CGPoint, radius: CGFloat, centre: CGPoint?, three: Bool,
+        in context: inout GraphicsContext
     ) {
         let meta = DS.TextStyle.meta
         let top = point.y + radius + 6
@@ -341,18 +412,10 @@ struct GraphCanvas: View {
             let mark: CGFloat = 11
             let nameWidth = context.resolve(nameText).measure(in: Self.unbounded).width
             let total = nameWidth + 6 + mark + 3 + context.resolve(countText).measure(in: Self.unbounded).width
-            let dx = point.x - (centre?.x ?? point.x), dy = point.y - (centre?.y ?? point.y)
-            let across = dx / max(hypot(dx, dy), 1)
-            // Beside the figure on the orbit's flanks, over or under it at the top and the bottom.
-            let x0: CGFloat, line: CGFloat
-            if across > 0.15 {
-                (x0, line) = (point.x + radius + 9, point.y - meta.lineHeight / 2)
-            } else if across < -0.15 {
-                (x0, line) = (point.x - radius - 9 - total, point.y - meta.lineHeight / 2)
-            } else {
-                x0 = point.x - total / 2
-                line = dy > 0 ? top : point.y - radius - 6 - meta.lineHeight
-            }
+            let corner = GraphGeometry.neighbourLabel(
+                at: point, radius: radius, centre: centre, width: total, lineHeight: meta.lineHeight, three: three
+            )
+            let x0 = corner.x, line = corner.y
             write(nameText, DS.Colors.textSecondary, at: CGPoint(x: x0, y: line), anchor: .topLeading, in: &context)
             GraphFigure.drawMeetingMark(
                 size: mark, at: CGPoint(x: x0 + nameWidth + 6 + mark / 2, y: line + meta.lineHeight / 2), in: &context
