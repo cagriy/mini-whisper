@@ -57,6 +57,50 @@ import Testing
             """)
     }
 
+    @Test func theStandaloneRuleWithAListAsksForTheBlockOnly() {
+        let rule = FilingPrompt.standaloneRule(FilingRequest(projects: Self.projects, vocabulary: ["billing"]))
+        #expect(rule == """
+            Reply with this block only, as plain lines and not in a code block:
+            <filing>
+            project: <one name from the list between <projects> and </projects>, copied exactly, or none>
+            tags: <up to five tags, separated by commas>
+            new project: <only when no listed project fits and the meeting belongs to a continuing piece of \
+            work: a short name for it; otherwise none>
+            </filing>
+            Tags name the meeting's topics, not its people or its date. Write them in lowercase English, one \
+            to three words each, whatever the transcript's language. Reuse a tag from the list between <tags> \
+            and </tags> wherever one fits; write a new one only when none does.
+            """)
+    }
+
+    @Test func theStandaloneRuleWithAnEmptyListHasNoProjectLine() {
+        let rule = FilingPrompt.standaloneRule(FilingRequest(projects: [], vocabulary: []))
+        #expect(rule == """
+            Reply with this block only, as plain lines and not in a code block:
+            <filing>
+            tags: <up to five tags, separated by commas>
+            new project: <only when the meeting belongs to a continuing piece of work: a short name for it; \
+            otherwise none>
+            </filing>
+            Tags name the meeting's topics, not its people or its date. Write them in lowercase English, one \
+            to three words each, whatever the transcript's language. Reuse a tag from the list between <tags> \
+            and </tags> wherever one fits; write a new one only when none does.
+            """)
+    }
+
+    @Test func theStandaloneRuleForAHandFixedProjectAsksForTagsOnly() {
+        let rule = FilingPrompt.standaloneRule(FilingRequest(projects: nil, vocabulary: ["billing"]))
+        #expect(rule == """
+            Reply with this block only, as plain lines and not in a code block:
+            <filing>
+            tags: <up to five tags, separated by commas>
+            </filing>
+            Tags name the meeting's topics, not its people or its date. Write them in lowercase English, one \
+            to three words each, whatever the transcript's language. Reuse a tag from the list between <tags> \
+            and </tags> wherever one fits; write a new one only when none does.
+            """)
+    }
+
     @Test func blocksListProjectsWithTheirHintsAndTagsCommaSeparated() {
         let blocks = FilingPrompt.blocks(FilingRequest(projects: Self.projects, vocabulary: ["billing", "api design"]))
         #expect(blocks == [

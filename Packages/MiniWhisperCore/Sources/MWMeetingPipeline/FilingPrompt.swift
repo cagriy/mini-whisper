@@ -23,15 +23,26 @@ enum FilingPrompt {
     private static let tagRule = """
         Tags name the meeting's topics, not its people or its date. Write them in lowercase English, one \
         to three words each, whatever the transcript's language. Reuse a tag from the list between <tags> \
-        and </tags> wherever one fits; write a new one only when none does. Write the block even where \
-        the instructions above ask for another format.
+        and </tags> wherever one fits; write a new one only when none does.
         """
 
+    /// The summary request's rule: the block follows the title line, whatever the prompt file asks.
     static func rule(_ request: FilingRequest) -> String {
-        var lines = [
-            "After the title line write this block, as plain lines and not in a code block, then the write-up:",
-            "<filing>",
-        ]
+        (["After the title line write this block, as plain lines and not in a code block, then the write-up:"]
+            + filingBlock(request)
+            + [tagRule + " Write the block even where the instructions above ask for another format."])
+            .joined(separator: "\n")
+    }
+
+    /// A filing-only request's rule: the block is the whole reply (design §5 Interfaces, Tag older
+    /// meetings request).
+    static func standaloneRule(_ request: FilingRequest) -> String {
+        (["Reply with this block only, as plain lines and not in a code block:"] + filingBlock(request) + [tagRule])
+            .joined(separator: "\n")
+    }
+
+    private static func filingBlock(_ request: FilingRequest) -> [String] {
+        var lines = ["<filing>"]
         if let projects = request.projects {
             if projects.isEmpty {
                 lines += [
@@ -50,8 +61,7 @@ enum FilingPrompt {
         } else {
             lines.append(tagsLine)
         }
-        lines += ["</filing>", tagRule]
-        return lines.joined(separator: "\n")
+        return lines + ["</filing>"]
     }
 
     /// The user message's `<projects>` and `<tags>` blocks; an empty one is left out.
@@ -77,7 +87,8 @@ enum FilingPrompt {
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
-    private static func block(_ tag: String, _ body: String) -> String {
+    /// `body` escaped between `<tag>` and `</tag>`.
+    static func block(_ tag: String, _ body: String) -> String {
         ["<\(tag)>", MeetingTextEscaping.escaped(body, closing: tag), "</\(tag)>"].joined(separator: "\n")
     }
 }
