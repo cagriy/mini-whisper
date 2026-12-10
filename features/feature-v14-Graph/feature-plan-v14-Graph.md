@@ -689,3 +689,13 @@ None — plan matches design v14 exactly.
   - `WordEntry` codes `computed` itself, as ISO 8601 with fractional seconds, so v11's string shape holds whatever the encoder's date strategy.
   - `WordTally.entry(for: LoadedMeeting, computed:)` is added for the reconciler, with a test of the entry's JSON shape.
   - The case-and-diacritic fold of excluded names is repeated inline in `WordCloud`: `NameFold` lives in `MWNaming`, which `MWStats` does not depend on. v11's `PeopleStats` will add `MWGraph` to `MWStats` (design §9); the inline fold can go to `NameFold.key` then.
+- **Stage 4.**
+  - A project node shows the project's spelling from its newest meeting, as a name node does; the design gives only the lower-cased id.
+  - `NodeKinds.shows(_:)`, `MeetingFacet.minimumSeconds`, and public memberwise inits on `MeetingFacet`, `GraphNode` and `GraphLink` are added so app tests, which cannot import `MWTestSupport`, can build values.
+  - `GraphFixtures` also carries `now`, `calendar`, `day(_:hour:)`, and `asked:` on `.stored`.
+- **Stage 12.**
+  - `reconcile()` returns true when a word entry was written or removed, not only when a row was computed, so a Graph page opened during the first word fill rebuilds with words (design §5 *Graph opens*). Timeline may redraw once more than before.
+  - Entries are removed only when their meeting is no longer kept (v11's rule); an entry is never created for a meeting under 60 s.
+  - `WordCache.clear()` writes an empty schema-1 document rather than deleting the file.
+  - The `MeetingRow.Costs.summary` doc comment in `StatsRows.swift` now names the filing cost (handed forward from Stage 3).
+- **Stage 14.** `BackfillSurvey.candidates` holds meeting ids, since the run re-reads each meeting; `BackfillSurvey` has a public memberwise init for app-test stubs. `FilingPrompt.block(_:_:)` is internal instead of private, and the lines `rule` and `standaloneRule` share live in one private helper.
