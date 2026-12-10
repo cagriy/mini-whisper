@@ -743,3 +743,9 @@ None — plan matches design v14 exactly.
   - Meetings', Timeline's and Graph's empty states share a new `App/Design/EmptyState` (the cloud-and-pulse mark, title, message, an optional action); `MeetingsPage.swift` and `TimelinePage.swift` lose their private copies. Texts unchanged.
   - The range switch shows whenever the page has content, and in the empty state while the range is not All time, so an empty range can be left; the mockup hides it on an empty library.
   - `MainWindowModelTests` also cover the config reaching the graph's switches, Esc on and off Graph, and entering Settings surveying Tag older meetings (handed forward from Stage 16).
+- **Stage 21.**
+  - `GraphContent.meetings` (the counted meetings in the range by id) is added in `GraphSource.swift`, with a `GraphSourceTests` case, since the focus list's rows need each meeting's title, project, day and length and `GraphFocus` carries ids only.
+  - `GraphModel` gains `scene` and `played`, so a return finds the canvas's picture as it was left and plays nothing (R3); the canvas decides the motion: a new `playID` opens, the same nodes on a new size move at once, anything else glides.
+  - Pure helpers `GraphGeometry` (reach, nearest hit, the 4 pt drag, link ends) with `GraphGeometryTests`; `GraphPicture` builds the scene's target and each node's look for the whole view and the focus.
+  - Following the mockup: the panel, first on the page, has no hairline above it; hover dims only in the whole view, while in focus a hovered neighbour marks the list; labels carry a canvas-coloured edge; a neighbour's name over 13 characters shows 12 and an ellipsis; beside the list the centre stands at 200/672 of the width, 8 pt above the middle.
+  - With fewer than two nodes the legend and caption go with the graph; the pointer stays. The hover line's "Drag to turn the graph." prefix waits for the 3D view (Stage 23).
