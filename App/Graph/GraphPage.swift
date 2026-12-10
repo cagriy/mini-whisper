@@ -63,7 +63,8 @@ struct GraphPage: View {
     private func panel(_ panel: Panel) -> some View {
         switch panel {
         case .graph: GraphPanel(model: model)
-        case .movers, .words: EmptyView()
+        case .movers: if let movers = model.movers { MoversPanel(model: model, movers: movers) }
+        case .words: WordsPanel(model: model)
         }
     }
 }

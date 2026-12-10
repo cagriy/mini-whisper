@@ -60,6 +60,8 @@ final class GraphModel {
     var scene = GraphScene()
     /// The `playID` whose opening the canvas has played.
     var played = 0
+    /// The `playID` whose words have faded in.
+    var wordsPlayed = 0
 
     @ObservationIgnored private let deps: Dependencies
 
