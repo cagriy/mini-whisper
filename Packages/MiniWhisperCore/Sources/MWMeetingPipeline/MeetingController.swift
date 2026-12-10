@@ -24,8 +24,6 @@ public final class MeetingController {
     private static let silenceHintAfter = 60.0
     /// −60 dBFS.
     private static let audibleSystemPeak: Float = 0.001
-    /// The tags in use a summary request carries, most used first (R3).
-    private static let vocabularyLimit = 150
 
     public nonisolated let events: AsyncStream<MeetingEvent>
     public private(set) var state: MeetingState = .idle
@@ -1353,19 +1351,10 @@ public final class MeetingController {
         }
     }
 
-    /// Design §5 Control flow, Summary: no request for a test call (R17); no project list for a
-    /// project fixed by hand (R6); the 150 tags used most.
+    /// Design §5 Control flow, Summary: no request for a test call (R17).
     private func filingRequest(for meeting: Meeting, _ config: Config) -> FilingRequest? {
         guard meeting.test == nil else { return nil }
-        var vocabulary: [String] = []
-        do {
-            vocabulary = FilingVocabulary.tags(in: try deps.store.index(), limit: Self.vocabularyLimit).map(\.tag)
-        } catch {
-            // No error text: a decoding error can quote the index, and the index holds tags.
-            log.warning("filing: the index is unreadable; no tags in use are sent")
-        }
-        let projects = meeting.filing?.projectByUser == true ? nil : config.meetingProjects
-        return FilingRequest(projects: projects, vocabulary: vocabulary)
+        return .current(for: meeting, projects: config.meetingProjects, index: deps.store)
     }
 
     /// Stores the summary and how long it took, names the meeting after its subject where the title
