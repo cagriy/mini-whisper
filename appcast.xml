@@ -5,6 +5,17 @@
     <link>https://raw.githubusercontent.com/cagriy/mini-whisper/main/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Mini Whisper 0.9.0b11</title>
+      <sparkle:version>0.9.0b11</sparkle:version>
+      <sparkle:shortVersionString>0.9.0b11</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;h3&gt;Fixed&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;Scrolling up in a live meeting's transcript no longer jumps back to the newest line. The transcript follows new words again once scrolled back to the bottom, or after 30 seconds without scrolling.&lt;/li&gt;&lt;/ul&gt;</description>
+      <pubDate>Thu, 10 Dec 2026 16:00:39 +0000</pubDate>
+      <enclosure url="https://github.com/cagriy/mini-whisper/releases/download/v0.9.0b11/MiniWhisper-0.9.0b11-arm64.dmg" sparkle:edSignature="p2yVVc8w5QiJL3EHI40Tv+XIcF73P1XX9l852I2hDtffy+UHXYaGGR737+GQ4b7b3DpxUCRWqUb4l65MQObEBw==" length="13575776" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Mini Whisper 0.9.0b10</title>
       <sparkle:version>0.9.0b10</sparkle:version>
       <sparkle:shortVersionString>0.9.0b10</sparkle:shortVersionString>
