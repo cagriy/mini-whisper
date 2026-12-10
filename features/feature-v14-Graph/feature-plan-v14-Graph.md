@@ -713,3 +713,13 @@ None — plan matches design v14 exactly.
   - The rule that a hand-set or hand-cleared project sends no project list now lives once: `BackfillPrompt.request` holds it, and an internal `FilingRequest.current(for:projects:index:)` in `FilingBackfill.swift` reads the vocabulary; `MeetingController.filingRequest` calls it, and `vocabularyLimit` (150) moved there (handed forward from Stage 14).
   - `tagged` counts a meeting whose adopted filing holds a project or a tag. A block that stores nothing, or only a new-project suggestion, sets `asked` and counts as skipped. A meeting that stopped awaiting filing mid-run, or whose `meeting.json` cannot be read, counts as skipped.
   - A refusal skips before billing (the design's step order). A run cancelled while a request is in flight reports cancelled, not stopped, and drops the reply unbilled.
+- **Stage 8.**
+  - `MeetingCoding.encoder()` sorts keys, so the agent's JSON keys are alphabetical rather than in the design example's order; keys and nesting are as designed. Meeting ids encode uppercase, as `meetings list --json` does; person node ids stay lowercase.
+  - Shares are rounded to two decimals, as in the design's example.
+  - The agent's focus is not cut to 12 neighbours: `nodes` is the centre and every neighbour in rank order (R31); the 12-neighbour cut is the page's. The 2,000-link cap applies in both forms, and in focus form `nodes` keeps only neighbours whose links were kept.
+  - An unreadable index is a `GraphQueryError.unreadable` with `MeetingIDError.unreadable`'s wording.
+- **Stage 16.**
+  - `ProjectsCard` reads `BackfillModel` from the SwiftUI environment (`MainView` injects it on `SettingsPage`), since `MeetingsSection.swift`, which builds the card, was outside the stage.
+  - `SettingsModel` keeps `BackfillModel.hasKey` in step from `refreshKeys()` and `saveKey`, reusing Settings › Keys' own check, instead of a key-presence closure.
+  - One `KeyedAnthropicClient` is now built in `startNormal` and shared by the meeting pipeline and the backfill. A new `applicationWillTerminate` cancels a running backfill.
+  - Counts of one read in the singular ("1 summarised meeting has…", "Tag 1 older meeting?"); a trailing period is dropped from a stop reason; the cancelled line uses the Info style.
