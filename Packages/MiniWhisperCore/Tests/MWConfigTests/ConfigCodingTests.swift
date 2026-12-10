@@ -580,6 +580,143 @@ import Testing
         }
     }
 
+    private static let graphJSON = """
+        {"graph_range": "90d", "graph_nodes": "people", "graph_view": "3d", "graph_cloud_words": 60}
+        """
+
+    /// An absent key means the default, which is written back.
+    @Test func graphKeysAbsentTakeDefaults() throws {
+        let config = try decode("{}")
+        #expect(config.graphRange == "all")
+        #expect(config.graphNodes == "both")
+        #expect(config.graphView == "2d")
+        #expect(config.graphCloudWords == 40)
+
+        let saved = try saved(config)
+        #expect(saved["graph_range"] as? String == "all")
+        #expect(saved["graph_nodes"] as? String == "both")
+        #expect(saved["graph_view"] as? String == "2d")
+        #expect(saved["graph_cloud_words"] as? Int == 40)
+    }
+
+    @Test func graphKeysRoundTrip() throws {
+        let config = try decode(Self.graphJSON)
+        #expect(config.graphRange == "90d")
+        #expect(config.graphNodes == "people")
+        #expect(config.graphView == "3d")
+        #expect(config.graphCloudWords == 60)
+
+        let saved = try saved(config)
+        #expect(saved["graph_range"] as? String == "90d")
+        #expect(saved["graph_nodes"] as? String == "people")
+        #expect(saved["graph_view"] as? String == "3d")
+        #expect(saved["graph_cloud_words"] as? Int == 60)
+        #expect(try decode(String(decoding: config.encoded(), as: UTF8.self)) == config)
+        #expect(config.extra.isEmpty)
+    }
+
+    @Test func eachGraphChoiceRoundTrips() throws {
+        #expect(Config.graphRangeChoices == ["all", "12m", "90d"])
+        #expect(Config.graphNodesChoices == ["people", "topics", "both"])
+        #expect(Config.graphViewChoices == ["2d", "3d"])
+        for range in Config.graphRangeChoices {
+            #expect(try decode(#"{"graph_range": "\#(range)"}"#).graphRange == range)
+        }
+        for nodes in Config.graphNodesChoices {
+            #expect(try decode(#"{"graph_nodes": "\#(nodes)"}"#).graphNodes == nodes)
+        }
+        for view in Config.graphViewChoices {
+            #expect(try decode(#"{"graph_view": "\#(view)"}"#).graphView == view)
+        }
+    }
+
+    @Test(arguments: [#""forever""#, #""3D""#, #""""#])
+    func anUnknownGraphStringReadsAsItsDefault(value: String) throws {
+        let config = try decode(
+            #"{"hotkey": "cmd+space", "graph_range": \#(value), "graph_nodes": \#(value), "graph_view": \#(value)}"#
+        )
+
+        #expect(config.graphRange == "all")
+        #expect(config.graphNodes == "both")
+        #expect(config.graphView == "2d")
+        #expect(config.hotkey == "cmd+space")
+        #expect(config.extra.isEmpty)
+        let saved = try saved(config)
+        #expect(saved["graph_range"] as? String == "all")
+        #expect(saved["graph_nodes"] as? String == "both")
+        #expect(saved["graph_view"] as? String == "2d")
+    }
+
+    /// A throw from `Config.init(from:)` makes `ConfigStore` back the whole file up as
+    /// corrupt, so a wrong-typed graph key must cost that value only.
+    @Test(arguments: ["1", "true", "null", #"["all"]"#])
+    func aWrongTypedGraphStringReadsAsItsDefault(value: String) throws {
+        let config = try decode(
+            #"{"hotkey": "cmd+space", "graph_range": \#(value), "graph_nodes": \#(value), "graph_view": \#(value)}"#
+        )
+
+        #expect(config.graphRange == "all")
+        #expect(config.graphNodes == "both")
+        #expect(config.graphView == "2d")
+        #expect(config.hotkey == "cmd+space")
+        #expect(config.extra.isEmpty)
+    }
+
+    @Test(arguments: [#""forty""#, "40.5", "true", "null"])
+    func aWrongTypedCloudSizeReadsAsForty(value: String) throws {
+        let config = try decode(#"{"hotkey": "cmd+space", "graph_cloud_words": \#(value)}"#)
+
+        #expect(config.graphCloudWords == 40)
+        #expect(config.hotkey == "cmd+space")
+        #expect(config.extra.isEmpty)
+    }
+
+    @Test func validatedRoundsAndClampsTheCloudSize() {
+        let cases = [(44, 40), (45, 50), (5, 20), (130, 100), (20, 20), (100, 100), (15, 20), (96, 100), (70, 70), (.max, 100), (.min, 20)]
+        for (stored, expected) in cases {
+            var config = Config()
+            config.graphCloudWords = stored
+
+            #expect(config.validated().graphCloudWords == expected, "\(stored)")
+        }
+    }
+
+    @Test func validatedResetsAnUnknownGraphString() {
+        var config = Config()
+        config.graphRange = "forever"
+        config.graphNodes = "neither"
+        config.graphView = "4d"
+
+        let validated = config.validated()
+        #expect(validated.graphRange == "all")
+        #expect(validated.graphNodes == "both")
+        #expect(validated.graphView == "2d")
+    }
+
+    @Test func graphKeysAreWrittenForANewConfig() throws {
+        let object = try saved(Config())
+        #expect(object["graph_range"] as? String == "all")
+        #expect(object["graph_nodes"] as? String == "both")
+        #expect(object["graph_view"] as? String == "2d")
+        #expect(object["graph_cloud_words"] as? Int == 40)
+    }
+
+    /// A config written before the graph keys existed decodes as it did, with every
+    /// unknown key still in `extra`.
+    @Test func aConfigFromBeforeTheGraphKeysDecodesUnchanged() throws {
+        let config = try decode(
+            #"{"hotkey": "cmd+space", "typing_wpm": 65, "future_flag": true}"#
+        )
+
+        #expect(config.hotkey == "cmd+space")
+        #expect(config.typingWPM == 65)
+        #expect(config.extra == ["future_flag": .bool(true)])
+        #expect(config.graphRange == "all")
+        #expect(config.graphNodes == "both")
+        #expect(config.graphView == "2d")
+        #expect(config.graphCloudWords == 40)
+    }
+
     @Test func duplicateBundleIDKeepsFirstProfile() throws {
         let json = """
             {"profiles": [

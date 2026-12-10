@@ -160,6 +160,17 @@ public struct Config: Equatable, Sendable {
     /// Words a minute, the typing speed every "saved typing" figure is measured against.
     public var typingWPM = 40
     public static let typingWPMRange = 10...120
+    /// The Graph page's settings, kept as raw strings: `MWConfig` cannot import
+    /// `MWGraph`, so the app maps them to its types. Anything else reads as the default.
+    public var graphRange = "all"
+    public static let graphRangeChoices = ["all", "12m", "90d"]
+    public var graphNodes = "both"
+    public static let graphNodesChoices = ["people", "topics", "both"]
+    public var graphView = "2d"
+    public static let graphViewChoices = ["2d", "3d"]
+    /// Words in the cloud: a multiple of 10.
+    public var graphCloudWords = 40
+    public static let graphCloudWordsRange = 20...100
     public var extra: [String: JSONValue] = [:]
 
     public init() {}
@@ -171,6 +182,12 @@ public struct Config: Equatable, Sendable {
         validated.idleStopSeconds = idleStopSeconds.clamped(to: 10...600)
         validated.toggleMaxSeconds = toggleMaxSeconds.clamped(to: 60...1800)
         validated.typingWPM = typingWPM.clamped(to: Self.typingWPMRange)
+        validated.graphRange = Self.choice(graphRange, in: Self.graphRangeChoices) ?? "all"
+        validated.graphNodes = Self.choice(graphNodes, in: Self.graphNodesChoices) ?? "both"
+        validated.graphView = Self.choice(graphView, in: Self.graphViewChoices) ?? "2d"
+        // Clamped before rounding, so `+ 5` cannot overflow; the bounds are multiples of
+        // ten, so the order changes nothing else. Nearest ten, halves up: 44 → 40, 45 → 50.
+        validated.graphCloudWords = (graphCloudWords.clamped(to: Self.graphCloudWordsRange) + 5) / 10 * 10
         if !Self.meetingSilenceStopChoices.contains(meetingSilenceStopSeconds) {
             validated.meetingSilenceStopSeconds = 60
         }
@@ -197,6 +214,10 @@ public struct Config: Equatable, Sendable {
             return rule
         }
         return validated
+    }
+
+    private static func choice(_ value: String?, in choices: [String]) -> String? {
+        value.flatMap { choices.contains($0) ? $0 : nil }
     }
 
     /// Pretty-printed with a two-space indent and a trailing newline, matching
@@ -254,6 +275,10 @@ extension Config: Codable {
         static let voiceSpeechmaticsSensitivity = "voice_speechmatics_sensitivity"
         static let timelineSidebarFolded = "timeline_sidebar_folded"
         static let typingWPM = "typing_wpm"
+        static let graphRange = "graph_range"
+        static let graphNodes = "graph_nodes"
+        static let graphView = "graph_view"
+        static let graphCloudWords = "graph_cloud_words"
 
         static func voice(_ field: VoiceSettings.Field) -> String {
             switch field {
@@ -276,6 +301,7 @@ extension Config: Codable {
             voiceLocalEnabled, voiceSpeechmaticsEnabled, voiceSureThreshold, voiceSuggestThreshold,
             voiceMargin, voiceMinSpeechSeconds, voiceBufferSeconds, voiceSpeechmaticsSensitivity,
             timelineSidebarFolded, typingWPM, meetingProjects, meetingDefaultProject,
+            graphRange, graphNodes, graphView, graphCloudWords,
         ]
     }
 
@@ -351,6 +377,10 @@ extension Config: Codable {
         }
         if let value: Bool = try? value(Key.timelineSidebarFolded) { timelineSidebarFolded = value }
         if let value: Int = try? value(Key.typingWPM) { typingWPM = value }
+        if let value = Self.choice(try? value(Key.graphRange), in: Self.graphRangeChoices) { graphRange = value }
+        if let value = Self.choice(try? value(Key.graphNodes), in: Self.graphNodesChoices) { graphNodes = value }
+        if let value = Self.choice(try? value(Key.graphView), in: Self.graphViewChoices) { graphView = value }
+        if let value: Int = try? value(Key.graphCloudWords) { graphCloudWords = value }
 
         for key in container.allKeys where !Key.all.contains(key.stringValue) {
             extra[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
@@ -414,6 +444,10 @@ extension Config: Codable {
         }
         try container.encode(timelineSidebarFolded, forKey: AnyCodingKey(Key.timelineSidebarFolded))
         try container.encode(typingWPM, forKey: AnyCodingKey(Key.typingWPM))
+        try container.encode(graphRange, forKey: AnyCodingKey(Key.graphRange))
+        try container.encode(graphNodes, forKey: AnyCodingKey(Key.graphNodes))
+        try container.encode(graphView, forKey: AnyCodingKey(Key.graphView))
+        try container.encode(graphCloudWords, forKey: AnyCodingKey(Key.graphCloudWords))
 
         for (key, value) in extra where !Key.all.contains(key) {
             try container.encode(value, forKey: AnyCodingKey(key))
