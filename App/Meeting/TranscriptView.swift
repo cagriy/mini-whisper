@@ -36,8 +36,11 @@ struct TranscriptView: View {
     @State private var evidenceClosed: UUID?
     /// The open evidence card's height, to turn it over its "?" where the transcript ends below.
     @State private var evidenceHeight: CGFloat = 0
+    /// Whether the transcript follows its last words, and its viewport's height.
+    @State private var follow = FollowTracking()
 
     private static let bottom = "bottom"
+    private static let space = "transcript"
     /// Below this transcript width a suggestion's actions take their own line.
     private nonisolated static let narrowWidth: CGFloat = 470
     private static let popoverWidth: CGFloat = 220
@@ -49,14 +52,21 @@ struct TranscriptView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     content
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame in
+                            follow.policy.scrolled(
+                                top: frame.minY, bottom: frame.maxY, viewport: follow.viewport, at: Self.now
+                            )
+                        }
                         .padding(.horizontal, DS.Space.s9)
                         .padding(.vertical, 20)
                 }
-                // A live meeting follows its last words.
+                .coordinateSpace(.named(Self.space))
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { follow.viewport = $0 }
+                // A live meeting follows its last words, unless scrolled up to read earlier ones.
                 .onChange(of: model.rows.count) {
-                    if model.state != .stopped { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+                    if model.state != .stopped { followLastWords(proxy) }
                 }
-                .onChange(of: model.partial) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+                .onChange(of: model.partial) { followLastWords(proxy) }
                 // An opened score line brings its words into view.
                 .onChange(of: model.testCall?.expanded) {
                     let highlighted = model.highlightedParagraphs
@@ -69,6 +79,12 @@ struct TranscriptView: View {
             content
         }
     }
+
+    private func followLastWords(_ proxy: ScrollViewProxy) {
+        if follow.policy.follows(at: Self.now) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+    }
+
+    private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     private var content: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
@@ -441,6 +457,13 @@ struct TranscriptView: View {
             actions.rename(speaker, name)
         }
     }
+}
+
+/// The follow state and viewport. A reference, so scrolling writes no view state.
+@MainActor
+private final class FollowTracking {
+    var policy = TranscriptFollow()
+    var viewport: CGFloat = 0
 }
 
 /// The evidence card on show and its "?", read where the card is drawn over the transcript.

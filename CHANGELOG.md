@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Scrolling up in a live meeting's transcript no longer jumps back to the newest line. The
+  transcript follows new words again once scrolled back to the bottom, or after 30 seconds
+  without scrolling.
+
 ## [0.9.0b10] - 2026-12-07
 
 ### Fixed
