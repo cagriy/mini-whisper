@@ -27,6 +27,7 @@ let package = Package(
         .library(name: "MWVoices", targets: ["MWVoices"]),
         .library(name: "MWNaming", targets: ["MWNaming"]),
         .library(name: "MWStats", targets: ["MWStats"]),
+        .library(name: "MWGraph", targets: ["MWGraph"]),
     ],
     targets: [
         .target(name: "MWSupport"),
@@ -66,12 +67,14 @@ let package = Package(
         .target(name: "MWVoices", dependencies: ["MWMeetings", "MWConfig", "MWSupport"]),
         .target(name: "MWNaming", dependencies: ["MWMeetings", "MWSupport", "MWTranscription"]),
         .target(name: "MWStats", dependencies: ["MWMeetings", "MWUsage", "MWHistory", "MWConfig", "MWSupport"]),
+        .target(name: "MWGraph", dependencies: ["MWMeetings", "MWVoices", "MWNaming", "MWSupport"]),
         .target(
             name: "MWTestSupport",
             dependencies: [
                 "MWSupport", "MWConfig", "MWCorrections", "MWHotkeys", "MWAudio",
                 "MWStreaming", "MWTranscription", "MWUsage", "MWHistory", "MWProfiles",
                 "MWPaste", "MWOverlaySim", "MWPipeline", "MWMeetings", "MWVoices", "MWStats",
+                "MWGraph",
             ],
             // The WAV fixtures several test targets share, reached through
             // `TestFixtures.wav(_:)`.
@@ -115,6 +118,7 @@ let package = Package(
             dependencies: ["MWStats", "MWTestSupport"],
             resources: [.copy("Fixtures")]
         ),
+        .testTarget(name: "MWGraphTests", dependencies: ["MWGraph", "MWTestSupport"]),
     ],
     swiftLanguageModes: [.v6]
 )
