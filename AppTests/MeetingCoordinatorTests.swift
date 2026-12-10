@@ -1013,6 +1013,26 @@ struct MeetingCoordinatorTests {
         #expect(harness.coordinator.isOpen(UUID()) == false)
     }
 
+    @Test func heldMeetingIDsAreEveryMeetingASessionHolds() async throws {
+        let harness = Harness()
+        #expect(harness.coordinator.heldMeetingIDs.isEmpty)
+        let recording = try #require(await harness.recording().meeting?.id)
+        harness.coordinator.pageLeft()
+        let finishing = UUID()
+        let controller = try await harness.open(finishing)
+        let model = harness.models[1]
+        controller.send(.summary(.writing))
+        await harness.until { model.summary == .writing }
+        let opened = UUID()
+        try await harness.open(opened)
+
+        #expect(harness.coordinator.heldMeetingIDs == [recording, finishing, opened])
+
+        controller.send(.summary(.ready(Self.summary)))
+        await harness.until { harness.coordinator.isOpen(finishing) == false }
+        #expect(harness.coordinator.heldMeetingIDs == [recording, opened])
+    }
+
     @Test func scrubVoicesReachesEverySessionHoldingAMeetingAndReturnsTheirIds() async throws {
         let harness = Harness()
         let recording = try #require(await harness.recording().meeting?.id)

@@ -24,6 +24,7 @@ struct MainView: View {
             meetingDialog = nil
             model.settings.cancelBetaChannel()
             model.settings.cancelReset()
+            model.settings.backfill.cancelConfirmation()
         }
         .onChange(of: model.presented.map { ObjectIdentifier($0.model) }) { meetingDialog = nil }
     }
@@ -34,7 +35,10 @@ struct MainView: View {
         case .dictations: DictationsPage(model: model.dictations, confirmingClear: $confirmingClear)
         case .search: SearchPage(model: model)
         case .timeline: TimelinePage(model: model.timeline)
-        case .settings: SettingsPage(model: model.settings, confirmingClear: $confirmingSettingsClear)
+        case .settings:
+            // The Projects card's Tag older meetings row reads it.
+            SettingsPage(model: model.settings, confirmingClear: $confirmingSettingsClear)
+                .environment(model.settings.backfill)
         case .meeting:
             if let meeting = model.presented {
                 MeetingPage(
@@ -95,6 +99,14 @@ struct MainView: View {
                 confirmTint: DS.Colors.recording,
                 confirm: { Task { await model.settings.projects.confirmDelete() } },
                 cancel: model.settings.projects.cancelDelete
+            )
+        } else if let backfill = model.settings.backfill.confirming {
+            DSDialog(
+                title: backfill.title,
+                message: backfill.message,
+                confirmTitle: backfill.confirmTitle,
+                confirm: model.settings.backfill.confirm,
+                cancel: model.settings.backfill.cancelConfirmation
             )
         } else if model.settings.confirmingBetaChannel {
             DSDialog(

@@ -268,6 +268,11 @@ final class MeetingCoordinator {
         session(holding: id) != nil
     }
 
+    /// Every meeting a session holds, which Tag older meetings must not write.
+    var heldMeetingIDs: Set<UUID> {
+        Set(sessions.compactMap { $0.controller.meeting?.id })
+    }
+
     /// The list's rename of a meeting a session holds goes through its controller, whose next
     /// save would otherwise put the old title back. False when no session holds it.
     func retitle(_ id: UUID, to title: String) async -> Bool {

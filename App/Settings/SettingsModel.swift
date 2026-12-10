@@ -71,6 +71,7 @@ final class SettingsModel {
         var prepareVoiceModel: @Sendable () async -> Bool = { true }
         var people = PeopleModel.Dependencies()
         var projects = ProjectsModel.Dependencies()
+        var backfill = BackfillModel.Dependencies()
         /// Injected so a test can run as a beta build (design v10 R8).
         var appVersion: String =
             Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
@@ -188,6 +189,7 @@ final class SettingsModel {
     let corrections: CorrectionsEditorModel
     let people: PeopleModel
     let projects: ProjectsModel
+    let backfill: BackfillModel
 
     /// The two prompt files, read when the Cleanup pane first appears.
     var cleanupPromptDraft = ""
@@ -221,6 +223,7 @@ final class SettingsModel {
         )
         people = PeopleModel(deps: deps.people)
         projects = ProjectsModel(config: config, store: deps.store, deps: deps.projects)
+        backfill = BackfillModel(deps: deps.backfill)
         refreshKeys()
         for binding in BindingName.allCases {
             displays[binding] = Self.displayString(of: stored(binding))
@@ -808,6 +811,7 @@ final class SettingsModel {
             let secret = (try? deps.secrets.secret(for: account)).flatMap { $0 }
             masks[account] = secret.map { Self.mask(of: $0, account: account) } ?? ""
         }
+        backfill.hasKey = hasKey(.anthropic)
     }
 
     func saveKey(_ account: KeyAccount, value: String) {
@@ -828,6 +832,7 @@ final class SettingsModel {
         }
         keyErrors[account] = nil
         masks[account] = Self.mask(of: key, account: account)
+        backfill.hasKey = hasKey(.anthropic)
     }
 
     private static let keyPrefixes: [KeyAccount: String] = [.openai: "sk-", .anthropic: "sk-ant-"]

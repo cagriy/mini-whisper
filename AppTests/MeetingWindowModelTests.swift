@@ -1282,6 +1282,17 @@ import Testing
         #expect(model.costText == Pricing.dollars(0.3665 + 0.03106 + 0.0284))
     }
 
+    @Test func aStoppedMeetingsCostIncludesFiling() {
+        var meeting = Self.meeting(ended: true)
+        meeting.billing.namingCostUSD = 0.0284
+        meeting.billing.filingCostUSD = 0.0466
+        let model = model()
+
+        model.show(meeting)
+
+        #expect(model.costText == Pricing.dollars(0.3665 + 0.0284 + 0.0466))
+    }
+
     // MARK: - Filing
 
     @Test func aFilingEventSetsTheMeetingsFiling() {

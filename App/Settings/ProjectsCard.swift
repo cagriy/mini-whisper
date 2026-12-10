@@ -3,9 +3,11 @@ import SwiftUI
 
 /// Settings › Meetings' Projects card (design §5 UI: Settings › Meetings): the projects in a
 /// bordered list, each with Make default, Edit and Delete on hover or focus, an inline editor, the
-/// add row, and the disclosure of what the summary request carries (R18).
+/// add row, Tag older meetings (v14 R22–R28), and the disclosure of what the summary request carries (R18).
 struct ProjectsCard: View {
     let model: ProjectsModel
+    /// Handed down by `MainView`, so the Meetings section that builds this card needs no change.
+    @Environment(BackfillModel.self) private var backfill: BackfillModel?
 
     /// The row being edited, by its name when Edit was pressed.
     @State private var editing: String?
@@ -27,6 +29,9 @@ struct ProjectsCard: View {
                 list
                 if let failure = model.failure {
                     StatusLine(failure, .warning)
+                }
+                if let backfill, backfill.isVisible {
+                    BackfillRow(model: backfill)
                 }
                 SettingsFootnote(
                     "Project names, hints and the tags in use are sent to Anthropic with each summary request. New"
@@ -205,5 +210,37 @@ private struct ProjectRow: View {
         .padding(.horizontal, DS.Space.s6)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
+    }
+}
+
+/// Tag older meetings (design v14 §5 Interfaces › Settings): the row while candidates remain or a
+/// run is under way, and the run's line under it until the next visit.
+private struct BackfillRow: View {
+    let model: BackfillModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Space.s4) {
+            if model.showsRow {
+                SettingRow("Tag older meetings", description: {
+                    Text(model.description).textStyle(.meta)
+                    if let key = model.keyLine {
+                        Text(key).textStyle(.meta).foregroundStyle(DS.Colors.warn)
+                    }
+                }) {
+                    Button("Tag Older Meetings…", action: model.requestRun)
+                        .buttonStyle(.pill(size: .small))
+                        .disabled(!model.canStart)
+                }
+            }
+            switch model.status {
+            case .progress(let text)?:
+                StatusLine(text) {
+                    Button("Cancel", action: model.cancel).buttonStyle(.pill(.quiet, size: .small))
+                }
+            case .info(let text)?: StatusLine(text, .info)
+            case .warning(let text)?: StatusLine(text, .warning)
+            case nil: EmptyView()
+            }
+        }
     }
 }

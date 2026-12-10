@@ -840,7 +840,8 @@ final class MeetingWindowModel {
         if let endedAt = meeting.endedAt {
             self.endedAt = endedAt
             elapsed = meeting.durationSeconds
-            cost = meeting.billing.costUSD + meeting.billing.replacedSummaryCostUSD + meeting.billing.namingCostUSD
+            let billing = meeting.billing
+            cost = billing.costUSD + billing.replacedSummaryCostUSD + billing.namingCostUSD + billing.filingCostUSD
         }
     }
 

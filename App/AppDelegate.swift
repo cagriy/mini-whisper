@@ -143,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let words = WordCache(url: Self.configDirectory.appendingPathComponent("word-counts.json"))
         let reconciler = MeetingReconciler(stats: stats, source: store, words: words)
         let openAI = KeyedOpenAIClient(secrets: secrets)
+        let anthropic = KeyedAnthropicClient(secrets: secrets)
         let processes = RunningProcessCheck()
         let paster = Paster(
             pasteboard: NSPasteboardAccess(),
@@ -178,9 +179,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let placement = DisplayPlacement(focused: AXFocusedWindow(), pointer: NSEventPointer(), screens: NSScreenList())
         meetings = makeMeetings(
-            audio: audio, secrets: secrets, configStore: configStore, usage: usage, recordedUsage: recordedUsage,
-            reconciler: reconciler, prompts: prompts, store: store, placement: placement, export: export,
-            voices: VoiceDependencies(store: voices, embedder: voiceEmbedder, log: matchLog)
+            audio: audio, secrets: secrets, anthropic: anthropic, configStore: configStore, usage: usage,
+            recordedUsage: recordedUsage, reconciler: reconciler, prompts: prompts, store: store, placement: placement,
+            export: export, voices: VoiceDependencies(store: voices, embedder: voiceEmbedder, log: matchLog)
+        )
+        // Tag older meetings (design v14 §5 Control flow, Launch): it bills as the summary does and
+        // never writes a meeting a session holds.
+        let filingBackfill = FilingBackfill(
+            store: store, config: configStore, client: anthropic, usage: recordedUsage,
+            held: { @MainActor [weak self] in self?.meetings?.heldMeetingIDs ?? [] }
         )
 
         if let statusItem {
@@ -284,6 +291,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 meetingCount: { name in
                     ((try? store.index()) ?? []).filter { $0.project.map { ProjectName.same($0, name) } ?? false }.count
                 }
+            ),
+            backfill: BackfillModel.Dependencies(
+                survey: { await filingBackfill.survey() },
+                run: { await filingBackfill.run(progress: $0) },
+                changed: { [weak self] in self?.meetingChanged(usage: usage) }
             )
         )
 
@@ -361,6 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeMeetings(
         audio: AudioCaptureEngine,
         secrets: KeychainStore,
+        anthropic: KeyedAnthropicClient,
         configStore: ConfigStore,
         usage: UsageStore,
         recordedUsage: RecordedUsage,
@@ -371,7 +384,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         export: @escaping @MainActor (MeetingExporter.Kind, UUID) -> Void,
         voices: VoiceDependencies
     ) -> MeetingCoordinator {
-        let anthropic = KeyedAnthropicClient(secrets: secrets)
         let hasKey: @Sendable (KeyAccount) -> Bool = { (try? secrets.secret(for: $0))?.isEmpty == false }
         return MeetingCoordinator(deps: MeetingCoordinator.Dependencies(
             makeController: { frontApp in
@@ -729,6 +741,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    /// A Tag older meetings run stops with the app (design v14 §5 Control flow, Tag older meetings 5).
+    func applicationWillTerminate(_ notification: Notification) {
+        main?.model.settings.backfill.cancel()
     }
 
     /// Stop runs without the summary, which can be asked for later.

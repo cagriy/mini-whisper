@@ -151,7 +151,9 @@ final class MainWindowModel {
         case .meetings: loading = Task { await meetings.reload() }
         case .dictations: loading = Task { await dictations.reload() }
         // A key saved or removed elsewhere changes what the engine lists offer.
-        case .settings: settings.refreshKeys()
+        case .settings:
+            settings.refreshKeys()
+            loading = Task { await settings.backfill.refresh() }
         case .meeting: deps.meetingEntered()
         // A return keeps the reader's place, year and switches, and plays nothing (R21).
         case .timeline:
