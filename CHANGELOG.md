@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0b12] - 2026-12-11
+
 ### Added
 
 - Graph page, after Timeline: ⌘4, or Graph… in the menu-bar menu. The people, projects and tags
