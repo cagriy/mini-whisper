@@ -5,6 +5,21 @@
     <link>https://raw.githubusercontent.com/cagriy/mini-whisper/main/appcast.xml</link>
     <language>en</language>
     <item>
+      <title>Mini Whisper 0.9.0b12</title>
+      <sparkle:version>0.9.0b12</sparkle:version>
+      <sparkle:shortVersionString>0.9.0b12</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:channel>beta</sparkle:channel>
+      <description>&lt;h3&gt;Added&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;Graph page, after Timeline: ⌘4, or Graph… in the menu-bar menu. The people, projects and tags you meet most, joined by the meetings they share, in 2D or 3D. Click one to see its strongest links and the meetings behind them; Esc steps back. Built on this Mac from the meetings you keep.&lt;/li&gt;&lt;li&gt;Rising and fading: what gained or lost share of your meetings in the last 30 days.&lt;/li&gt;&lt;li&gt;Word cloud of the nouns heard most in the meetings you keep, 20 to 100 words; a word opens Search. Its counts are kept in &lt;code&gt;word-counts.json&lt;/code&gt; beside your meetings, and leave with them.&lt;/li&gt;&lt;li&gt;Tag older meetings, in Settings › Meetings › Projects: files meetings summarised before projects and tags existed, one request a meeting from its summary, after stating the cost.&lt;/li&gt;&lt;li&gt;&lt;code&gt;mini-whisper meetings graph [--range all|12m|90d] [--focus &amp;lt;name-or-id&amp;gt;]&lt;/code&gt; and the MCP tool &lt;code&gt;get_graph&lt;/code&gt;, read-only.&lt;/li&gt;&lt;/ul&gt;
+&lt;h3&gt;Changed&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;Settings sidebar rows are more compact, so every section fits at the smallest window.&lt;/li&gt;&lt;li&gt;Settings › Statistics says the word cloud keeps its own count.&lt;/li&gt;&lt;/ul&gt;
+&lt;h3&gt;Fixed&lt;/h3&gt;
+&lt;ul&gt;&lt;li&gt;A failed meeting delete or rename now shows its error; it used to vanish as the list reloaded.&lt;/li&gt;&lt;/ul&gt;</description>
+      <pubDate>Fri, 11 Dec 2026 06:43:53 +0000</pubDate>
+      <enclosure url="https://github.com/cagriy/mini-whisper/releases/download/v0.9.0b12/MiniWhisper-0.9.0b12-arm64.dmg" sparkle:edSignature="7iPND4yRnDAm8FQ1I0guKmG5/d4yasPc1RkuizKvriF1ARRltgOorXOCrEqiVJ+I3FbisaxB+SVQ9kprah0ADw==" length="14014813" type="application/octet-stream" />
+    </item>
+    <item>
       <title>Mini Whisper 0.9.0b11</title>
       <sparkle:version>0.9.0b11</sparkle:version>
       <sparkle:shortVersionString>0.9.0b11</sparkle:shortVersionString>
