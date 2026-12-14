@@ -979,9 +979,11 @@ import Testing
     @Test func silenceStopDescriptionFollowsTheValue() {
         #expect(SettingsModel.silenceStopDescription(0) == "Off: a meeting records until you stop it.")
         #expect(SettingsModel.silenceStopDescription(60) == "When no one has spoken for 1 min, asks whether to keep"
-            + " recording and stops a minute later. Never in a meeting's first 3 minutes.")
+            + " recording and stops a minute later. Never in a meeting's first 3 minutes,"
+            + " and every 3 min until someone else speaks.")
         #expect(SettingsModel.silenceStopDescription(300) == "When no one has spoken for 5 min, asks whether to keep"
-            + " recording and stops a minute later. Never in a meeting's first 3 minutes.")
+            + " recording and stops a minute later. Never in a meeting's first 3 minutes,"
+            + " and every 3 min until someone else speaks.")
     }
 
     @Test func privacySettingsURLIsTheAudioCaptureAnchor() {

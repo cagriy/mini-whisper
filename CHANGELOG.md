@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Stop after silence: until someone other than you speaks, the prompt waits for 3 minutes of
+  silence whatever the setting, so a call nobody has joined asks every 3 minutes.
+
 ## [0.9.0b12] - 2026-12-11
 
 ### Added

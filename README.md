@@ -131,7 +131,9 @@ meeting, **Summarise** writes it later.
 
 **Stop after silence** (Settings → Meetings, 1 min by default) ends a forgotten recording. When
 no one has spoken for that long, never in a meeting's first 3 minutes, a prompt floats over every
-app, full-screen calls included, without taking the keyboard, and counts down one minute.
+app, full-screen calls included, without taking the keyboard, and counts down one minute. Until
+someone other than you speaks, it waits for 3 minutes of silence whatever the setting, so a call
+nobody has joined asks every 3 minutes.
 **Keep recording** counts the silence again from the click; **Stop now** is Stop. Speech, Pause
 or the Mac sleeping close it. Unanswered, the meeting stops and is summarised, and its finished
 page reads *Stopped after N min without speech*. The setting takes Off, 1, 2 or 5 min

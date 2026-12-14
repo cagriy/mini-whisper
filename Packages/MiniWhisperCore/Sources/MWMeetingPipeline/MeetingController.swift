@@ -245,8 +245,9 @@ public final class MeetingController {
             emit(.partial(text, speaker: audioPath?.isSpeakingNow == true ? SpeakerRegistry.userID : nil))
             report(silence?.partial(text, at: meetingTime), reason: "speech")
         case .segment(let segment, let session, let origin):
-            await add(segment, session: session, origin: origin)
-            report(silence?.segment(segment.text, at: meetingTime), reason: "speech")
+            let added = await add(segment, session: session, origin: origin)
+            let byOthers = added.contains { $0.speaker != SpeakerRegistry.userID }
+            report(silence?.segment(segment.text, at: meetingTime, byOthers: byOthers), reason: "speech")
         case .revision(let revisions, let session):
             await revise(revisions, session: session)
         case .connection(let connection):
@@ -273,8 +274,9 @@ public final class MeetingController {
 
     /// Design §5.6 Segment arrives: into meeting time, split between the user and the provider
     /// speaker, appended to `segments.jsonl`, emitted.
-    private func add(_ segment: TranscriptSegment, session: Int, origin: Double) async {
-        guard let meeting else { return }
+    /// Returns the segments it added, attributed.
+    private func add(_ segment: TranscriptSegment, session: Int, origin: Double) async -> [Segment] {
+        guard let meeting else { return [] }
         var shifted = segment
         shifted.start = meetingTime(segment.start, origin: origin)
         shifted.end = meetingTime(segment.end, origin: origin)
@@ -303,6 +305,7 @@ public final class MeetingController {
         ) == true {
             startNaming(.live)
         }
+        return attribution.segments
     }
 
     /// A session's time in meeting seconds: its origin, plus every input device change it did

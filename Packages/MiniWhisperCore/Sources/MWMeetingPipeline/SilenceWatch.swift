@@ -5,13 +5,16 @@ import Foundation
 /// Each call returns the prompt change to emit, or nil when nothing changed. Expiry is final:
 /// speech in the instant before the stop must not reopen anything.
 struct SilenceWatch: Sendable {
-    /// No prompt before this meeting time, however long the silence.
+    /// No prompt before this meeting time, however long the silence; and until someone other than
+    /// the user speaks, the silence that opens one, whatever the threshold.
     static let grace = 180.0
     static let countdown = 60.0
 
     /// Seconds without speech before a prompt opens; 0 is Off.
     private(set) var threshold: Int
     private(set) var isExpired = false
+    /// Someone other than the user has spoken: from then on the threshold applies.
+    private(set) var othersHaveSpoken = false
     /// Paused, asleep or reconnecting: nothing can be transcribed, so no silence is inferred.
     private(set) var isSuspended = false
     /// The open or expired prompt's minutes, kept when the threshold changes under it.
@@ -34,8 +37,9 @@ struct SilenceWatch: Sendable {
         return isNew ? heard(at: time) : nil
     }
 
-    mutating func segment(_ text: String, at time: Double) -> SilencePrompt? {
+    mutating func segment(_ text: String, at time: Double, byOthers: Bool) -> SilencePrompt? {
         guard !isExpired, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        if byOthers { othersHaveSpoken = true }
         return heard(at: time)
     }
 
@@ -75,9 +79,10 @@ struct SilenceWatch: Sendable {
             }
             return .open(minutes: promptMinutes, secondsLeft: Int(ceil(left)))
         }
-        guard threshold > 0, time >= Self.grace, time - lastSpeech >= Double(threshold) else { return nil }
+        let silence = othersHaveSpoken ? Double(threshold) : Self.grace
+        guard threshold > 0, time >= Self.grace, time - lastSpeech >= silence else { return nil }
         openedAt = time
-        promptMinutes = threshold / 60
+        promptMinutes = Int(silence) / 60
         return .open(minutes: promptMinutes, secondsLeft: Int(Self.countdown))
     }
 

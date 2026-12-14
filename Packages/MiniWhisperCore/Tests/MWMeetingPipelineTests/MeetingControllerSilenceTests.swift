@@ -13,6 +13,8 @@ import MWTestSupport
 @MainActor
 @Suite(.timeLimit(.minutes(1))) struct MeetingControllerSilenceTests {
     private static let opened = MeetingEvent.silence(.open(minutes: 1, secondsLeft: 60))
+    /// Opened before anyone other than the user spoke.
+    private static let waiting = MeetingEvent.silence(.open(minutes: 3, secondsLeft: 60))
     private static let closed = MeetingEvent.silence(.closed)
 
     // MARK: - Opening
@@ -25,8 +27,8 @@ import MWTestSupport
         events += await harness.settle(at: 180)
         events += await harness.finish()
 
-        #expect(Self.prompts(events) == [.open(minutes: 1, secondsLeft: 60), .closed])
-        #expect(try #require(events.firstIndex(of: Self.opened)) > #require(events.firstIndex(of: .elapsed(180))))
+        #expect(Self.prompts(events) == [.open(minutes: 3, secondsLeft: 60), .closed])
+        #expect(try #require(events.firstIndex(of: Self.waiting)) > #require(events.firstIndex(of: .elapsed(180))))
     }
 
     @Test func emptyPartialsDoNotDelayThePrompt() async throws {
@@ -39,8 +41,8 @@ import MWTestSupport
         events += await harness.settle(at: 180)
         events += await harness.finish()
 
-        #expect(Self.prompts(events) == [.open(minutes: 1, secondsLeft: 60), .closed])
-        #expect(try #require(events.firstIndex(of: Self.opened)) > #require(events.firstIndex(of: .elapsed(180))))
+        #expect(Self.prompts(events) == [.open(minutes: 3, secondsLeft: 60), .closed])
+        #expect(try #require(events.firstIndex(of: Self.waiting)) > #require(events.firstIndex(of: .elapsed(180))))
     }
 
     @Test func aSegmentDelaysThePrompt() async throws {
@@ -67,13 +69,13 @@ import MWTestSupport
         events += await harness.finish()
 
         #expect(events.contains(.connection(.connected)))
-        #expect(Self.prompts(events) == [.open(minutes: 1, secondsLeft: 60), .closed])
-        #expect(try #require(events.firstIndex(of: Self.opened)) > #require(events.firstIndex(of: .elapsed(180))))
+        #expect(Self.prompts(events) == [.open(minutes: 3, secondsLeft: 60), .closed])
+        #expect(try #require(events.firstIndex(of: Self.waiting)) > #require(events.firstIndex(of: .elapsed(180))))
     }
 
     @Test func twoMinuteSettingOpensWithItsMinutes() async throws {
         let harness = try await MeetingHarness { $0.meetingSilenceStopSeconds = 120 }
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         events += await harness.finish()
@@ -85,7 +87,7 @@ import MWTestSupport
 
     @Test func aNewPartialClosesTheOpenPrompt() async throws {
         let harness = try await MeetingHarness()
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         try harness.sink(1).onPartial("we're back")
@@ -100,7 +102,7 @@ import MWTestSupport
 
     @Test func pauseClosesAndResumeCountsFromResume() async throws {
         let harness = try await MeetingHarness()
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         await harness.controller.pause()
@@ -120,7 +122,7 @@ import MWTestSupport
 
     @Test func sleepClosesThePrompt() async throws {
         let harness = try await MeetingHarness()
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         harness.audio.sendMeeting(.systemWillSleep)
@@ -133,7 +135,7 @@ import MWTestSupport
 
     @Test func reconnectingClosesAndConnectedCountsFromThere() async throws {
         let harness = try await MeetingHarness()
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         try harness.sink(1).onEngineError(WebSocketConnectionError.closed(code: 4005, reason: nil))
@@ -158,7 +160,7 @@ import MWTestSupport
 
     @Test func keepRecordingClosesAndCountsFromTheClick() async throws {
         let harness = try await MeetingHarness()
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         events += await harness.settle(at: 190)
@@ -176,7 +178,7 @@ import MWTestSupport
 
     @Test func offDuringTheCountdownClosesOnTheNextTick() async throws {
         let harness = try await MeetingHarness()
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         events += await harness.settle(at: 190)
@@ -194,7 +196,7 @@ import MWTestSupport
 
     @Test func anyStopWhileOpenEmitsClosed() async throws {
         let harness = try await MeetingHarness()
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         events += await harness.finish()
@@ -202,6 +204,68 @@ import MWTestSupport
         #expect(Self.prompts(events) == [.open(minutes: 1, secondsLeft: 60), .closed])
         #expect(try #require(events.firstIndex(of: Self.closed)) < #require(events.firstIndex(of: .state(.stopping))))
         #expect(try harness.stored().meeting.silenceStopSeconds == nil)
+    }
+
+    // MARK: - Before anyone else speaks
+
+    @Test func untilSomeoneElseSpeaksThePromptReturnsEveryThreeMinutes() async throws {
+        let harness = try await MeetingHarness()
+        try await harness.start(.inRoom)
+
+        var events = await harness.settle(at: 180)
+        events += await harness.settle(at: 190)
+        harness.controller.keepRecording()
+        for second in [250.0, 369, 370] { events += await harness.settle(at: second) }
+        events += await harness.finish()
+
+        #expect(Self.prompts(events) == [
+            .open(minutes: 3, secondsLeft: 60), .open(minutes: 3, secondsLeft: 50), .closed,
+            .open(minutes: 3, secondsLeft: 60), .closed,
+        ])
+        #expect(try #require(events.lastIndex(of: Self.waiting)) > #require(events.firstIndex(of: .elapsed(370))))
+    }
+
+    @Test func theUsersOwnSpeechKeepsThreeMinutesSomeoneElsesSwitchesToTheThreshold() async throws {
+        let harness = try await MeetingHarness()
+        try await harness.start(.remote)
+
+        harness.feed(MeetingHarness.loud(1))
+        try harness.sink(1).onSegment(TranscriptSegment(
+            text: "hello", words: [TranscriptWord(text: "hello", start: 0.2, end: 0.5)],
+            speaker: "S1", start: 0.2, end: 0.5
+        ))
+        let mine = await harness.waitFor { if case .segmentAdded = $0 { true } else { false } }
+        try #require(mine.contains { if case .segmentAdded(let s) = $0 { s.speaker == 0 } else { false } })
+
+        var events = await harness.settle(at: 180)
+        harness.controller.keepRecording()
+        events += await harness.settle(at: 240)
+        events += await harness.settle(at: 360)
+        try harness.sink(1).onSegment(TranscriptSegment(text: "Sorry I'm late.", speaker: "S2", start: 0, end: 1))
+        events += await harness.waitFor { if case .segmentAdded = $0 { true } else { false } }
+        events += await harness.settle(at: 419)
+        events += await harness.settle(at: 420)
+        events += await harness.finish()
+
+        #expect(Self.prompts(events) == [
+            .open(minutes: 3, secondsLeft: 60), .closed,
+            .open(minutes: 3, secondsLeft: 60), .closed,
+            .open(minutes: 1, secondsLeft: 60), .closed,
+        ])
+        #expect(try #require(events.lastIndex(of: Self.opened)) > #require(events.firstIndex(of: .elapsed(420))))
+    }
+
+    @Test func stopAfterSilenceBeforeAnyoneSpokeRecordsThreeMinutes() async throws {
+        let harness = try await MeetingHarness()
+        try await harness.start(.inRoom)
+
+        _ = await harness.settle(at: 180)
+        _ = await harness.settle(at: 240)
+        await harness.controller.stopAfterSilence()
+        try #require(harness.controller.state == .stopped)
+        _ = await harness.waitFor(.state(.stopped))
+
+        #expect(try harness.stored().meeting.silenceStopSeconds == 180)
     }
 
     // MARK: - Never
@@ -235,7 +299,7 @@ import MWTestSupport
 
     @Test func stopAfterSilenceBeforeExpiryDoesNothing() async throws {
         let harness = try await MeetingHarness()
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         events += await harness.settle(at: 200)
@@ -271,7 +335,7 @@ import MWTestSupport
 
     @Test func theExpiredPromptsThresholdIsRecorded() async throws {
         let harness = try await MeetingHarness()
-        try await harness.start(.inRoom)
+        try await harness.begin()
 
         var events = await harness.settle(at: 180)
         try await harness.config.update { @Sendable config in config.meetingSilenceStopSeconds = 300 }
@@ -295,7 +359,7 @@ import MWTestSupport
         let harness = try await MeetingHarness()
 
         try await logging(to: sink) {
-            try await harness.start(.inRoom)
+            try await harness.begin()
             _ = await harness.settle(at: 10)
             try harness.sink(1).onPartial("the merger")
             await harness.waitFor(.partial("the merger", speaker: nil))
@@ -319,6 +383,12 @@ import MWTestSupport
 }
 
 private extension MeetingHarness {
+    /// Starts in the room and delivers someone else's segment at 0, so the threshold applies.
+    func begin() async throws {
+        try await start(.inRoom)
+        try await deliverSegment()
+    }
+
     /// Ticks to `second` and lets that tick's silence check finish, so what the test does
     /// next lands after it.
     func settle(at second: Double) async -> [MeetingEvent] {
