@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0b13] - 2026-12-14
+
 ### Changed
 
 - Stop after silence: until someone other than you speaks, the prompt waits for 3 minutes of
